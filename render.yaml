@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: mixyy-ai-mobile
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: google/gemini-2.5-flash
+      - key: APP_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: ACCOUNT_BALANCE
+        value: "10"
+      - key: ACCOUNT_CURRENCY
+        value: USD
+      - key: XAU_CONTRACT_SIZE
+        value: "100"
+      - key: XAU_MIN_LOT
+        value: "0.01"
+      - key: XAU_LOT_STEP
+        value: "0.01"
+      - key: MIN_RISK_PCT
+        value: "10"
+      - key: MAX_RISK_PCT
+        value: "20"
+      - key: MAX_DAILY_LOSS_PCT
+        value: "20"
+      - key: TIMEZONE
+        value: Asia/Jakarta
