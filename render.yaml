@@ -2,7 +2,7 @@ services:
   - type: web
     name: mixyy-ai-mobile
     runtime: docker
-    plan: starter
+    plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
