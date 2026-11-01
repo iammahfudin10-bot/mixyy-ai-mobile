@@ -30,7 +30,7 @@ def home():
 def manifest():
     return {"name":"MIXYY AI Trading Assistant","short_name":"MIXYY AI",
       "start_url":"/","display":"standalone","background_color":"#090d16",
-      "theme_color":"#090d16","icons":[]}
+      "theme_color":"#090d16","icons":[{"src":"/static/icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/static/icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}]}
 
 @app.get("/health")
 def health():
