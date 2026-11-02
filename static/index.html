@@ -1,6 +1,13 @@
+
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090d16"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" sizes="48x48" href="/static/icons/favicon-48.png"><link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d16">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="/static/icons/favicon-48.png">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <title>MIXYY AI</title>
 <style>
 :root{color-scheme:dark;--bg:#090d16;--panel:#121b2b;--line:#29364c;--muted:#9baac0;--text:#f1f5ff;--blue:#79aaff;--green:#42d6a0;--amber:#ffc078;--red:#ff7788}
@@ -21,95 +28,324 @@ table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}td{paddi
 .note{font-size:11px;line-height:1.55;color:var(--muted)}.hidden{display:none}.history{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .trade-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.trade-info{min-width:0}
 @media(max-width:420px){main{padding:12px 10px}.metrics{grid-template-columns:1fr 1fr}.metric:last-child{grid-column:span 2}}
-</style></head>
-<body><main>
-<header class="head"><div><h1>MIXYY <span style="color:var(--blue)">AI</span></h1><div class="sub">SCREENSHOT TRADING ASSISTANT</div></div><span class="pill">MANUAL MODE</span></header>
-<section id="login" class="card"><h2>Masuk Dashboard</h2><label>Password dashboard</label><input id="pw" type="password" placeholder="Password yang dibuat saat deploy"><button onclick="login()">MASUK</button><div id="loginMsg" class="muted" style="margin-top:8px">API key OpenRouter tidak dimasukkan di sini.</div></section>
+</style>
+</head>
+<body>
+<main>
+<header class="head">
+ <div><h1>MIXYY <span style="color:var(--blue)">AI</span></h1><div class="sub">SCREENSHOT TRADING ASSISTANT</div></div>
+ <span class="pill">MANUAL MODE</span>
+</header>
+
+<section id="login" class="card">
+ <h2>Masuk Dashboard</h2>
+ <label>Password dashboard</label>
+ <input id="pw" type="password" placeholder="Password yang dibuat saat deploy">
+ <button onclick="login()">MASUK</button>
+ <div id="loginMsg" class="muted" style="margin-top:8px">API key OpenRouter tidak dimasukkan di sini.</div>
+</section>
+
 <div id="app" class="hidden">
 <section class="metrics">
- <div class="metric"><span class="muted">BALANCE</span><b id="balance">$—</b></div>
+ <div class="metric"><span class="muted">BALANCE / EQUITY</span><b id="balance">$—</b></div>
  <div class="metric"><span class="muted">NET P/L</span><b id="net">$—</b></div>
  <div class="metric"><span class="muted">WIN RATE</span><b id="win">—</b></div>
 </section>
-<section class="card"><h2>Analisis Screenshot</h2>
+
+<section class="card">
+ <h2>Deposit / Withdraw</h2>
+ <div class="note">Catat perpindahan dana akun secara terpisah dari hasil trading. Nominal selalu positif. Deposit menambah balance, withdraw mengurangi balance.</div>
+ <div class="row">
+  <div><label>Jenis transaksi</label><select id="flowType"><option value="DEPOSIT">DEPOSIT</option><option value="WITHDRAW">WITHDRAW</option></select></div>
+  <div><label>Nominal USD</label><input id="flowAmount" type="number" min="0.01" step="0.01" placeholder="Contoh: 10"></div>
+ </div>
+ <label>Catatan (opsional)</label>
+ <input id="flowNote" type="text" maxlength="500" placeholder="Contoh: tambah modal / tarik profit">
+ <button id="saveCashflowBtn" onclick="saveCashflow()">SIMPAN DEPOSIT / WITHDRAW</button>
+ <div class="muted" id="cashflowMsg" style="margin-top:8px"></div>
+ <h2 style="margin-top:18px">Riwayat Deposit / Withdraw</h2>
+ <div id="cashflows" class="muted">Belum ada transaksi.</div>
+</section>
+
+<section class="card">
+ <h2>Analisis Screenshot</h2>
  <div class="note">Ambil screenshot dari aplikasi MT5 HP. Idealnya kirim H4, H1, M15, dan M5. Pastikan nama simbol, timeframe, serta skala harga terlihat.</div>
  <label>Screenshot H4 (opsional)</label><input id="h4" type="file" accept="image/png,image/jpeg,image/webp">
  <label>Screenshot H1 (opsional)</label><input id="h1" type="file" accept="image/png,image/jpeg,image/webp">
  <label>Screenshot M15 (opsional)</label><input id="m15" type="file" accept="image/png,image/jpeg,image/webp">
  <label>Screenshot M5 (disarankan)</label><input id="m5" type="file" accept="image/png,image/jpeg,image/webp">
- <label>Catatan untuk AI (opsional)</label><textarea id="note" placeholder="Contoh: fokus scalping, harga sekarang..., ada area yang ingin diperiksa..."></textarea>
- <button id="analyze" onclick="analyze()">ANALISIS DENGAN OPENROUTER</button><div class="muted" id="analyzeMsg" style="margin-top:9px"></div>
+ <label>Catatan untuk AI (opsional)</label>
+ <textarea id="note" placeholder="Contoh: fokus scalping, harga sekarang..., ada area yang ingin diperiksa..."></textarea>
+ <button id="analyze" onclick="analyze()">ANALISIS DENGAN OPENROUTER</button>
+ <div class="muted" id="analyzeMsg" style="margin-top:9px"></div>
  <div id="result"></div>
 </section>
-<section class="card"><h2>Catat Hasil Trade</h2>
- <div class="row"><div><label>Arah</label><select id="side"><option>BUY</option><option>SELL</option></select></div><div><label>Lot</label><input id="lot" type="number" step="0.01"></div></div>
- <div class="row"><div><label>Entry</label><input id="entry" type="number" step="0.01"></div><div><label>SL</label><input id="sl" type="number" step="0.01"></div><div><label>TP</label><input id="tp" type="number" step="0.01"></div></div>
- <label>Realized P/L USD (profit positif, loss negatif)</label><input id="pnl" type="number" step="0.01" placeholder="Contoh: -2 atau 3.50">
+
+<section class="card">
+ <h2>Catat Hasil Trade</h2>
+ <div class="row">
+  <div><label>Arah</label><select id="side"><option>BUY</option><option>SELL</option></select></div>
+  <div><label>Lot</label><input id="lot" type="number" step="0.01"></div>
+ </div>
+ <div class="row">
+  <div><label>Entry</label><input id="entry" type="number" step="0.01"></div>
+  <div><label>SL</label><input id="sl" type="number" step="0.01"></div>
+  <div><label>TP</label><input id="tp" type="number" step="0.01"></div>
+ </div>
+ <label>Realized P/L USD (profit positif, loss negatif)</label>
+ <input id="pnl" type="number" step="0.01" placeholder="Contoh: -2 atau 3.50">
  <label>Catatan</label><textarea id="tradeNote" placeholder="Evaluasi trade..."></textarea>
- <button id="saveTradeBtn" class="secondary" onclick="saveTrade()">SIMPAN KE JURNAL</button><div class="muted" id="journalMsg" style="margin-top:8px"></div>
+ <button id="saveTradeBtn" class="secondary" onclick="saveTrade()">SIMPAN KE JURNAL</button>
+ <div class="muted" id="journalMsg" style="margin-top:8px"></div>
 </section>
+
 <section class="card"><h2>Riwayat Analisis</h2><div id="analyses" class="muted">Belum ada analisis.</div></section>
 <section class="card"><h2>Riwayat Trade</h2><div id="trades" class="muted">Belum ada trade.</div></section>
-<p class="note">Catatan: dashboard tidak membaca akun Exness secara langsung. Equity dihitung dari modal awal + P/L realized yang lu masukkan. Floating P/L, spread, komisi, dan swap belum terbaca otomatis. Risk 10–20% sangat agresif. Periksa contract size, minimum lot, lot step, tick value, dan spread pada spesifikasi XAUUSD Exness sebelum entry. AI hanya memberi analisis, bukan jaminan profit atau instruksi untuk wajib entry.</p>
-</div></main>
+
+<p class="note">Catatan: dashboard tidak membaca akun Exness secara langsung. Balance/equity dihitung dari modal awal + deposit - withdraw + P/L realized yang lu masukkan. Floating P/L, spread, komisi, dan swap belum terbaca otomatis. Risk 10–20% sangat agresif. Periksa contract size, minimum lot, lot step, tick value, dan spread pada spesifikasi XAUUSD Exness sebelum entry. AI hanya memberi analisis, bukan jaminan profit atau instruksi untuk wajib entry.</p>
+</div>
+</main>
+
 <script>
 let password=localStorage.getItem("mixyy_mobile_pw")||"";
 let pendingJournalRequestId=null;
+let pendingCashflowRequestId=null;
+
 const el=id=>document.getElementById(id);
-async function req(url,opt={}){opt.headers={...(opt.headers||{}),"X-App-Password":password};let r=await fetch(url,opt),d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||"Request error");return d}
+
+async function req(url,opt={}){
+ opt.headers={...(opt.headers||{}),"X-App-Password":password};
+ let r=await fetch(url,opt),d={};
+ try{d=await r.json()}catch{}
+ if(!r.ok)throw Error(d.detail||"Request error");
+ return d;
+}
+
 function fmt(v){return "$"+Number(v||0).toFixed(2)}
-async function login(){password=el("pw").value;try{await refresh();localStorage.setItem("mixyy_mobile_pw",password);el("login").classList.add("hidden");el("app").classList.remove("hidden")}catch(e){el("loginMsg").textContent=e.message}}
-function drawResult(r){let conf=(r.confirmations||[]).map(x=>"<li>"+esc(x)+"</li>").join("");return `<div class="result"><div class="decision ${esc(r.decision)}">${esc(r.decision)}</div><p>${esc(r.reason||"")}</p><table><tr><td>Entry</td><td>${r.entry??"—"}</td><td>SL</td><td>${r.sl??"—"}</td></tr><tr><td>TP</td><td>${r.tp??"—"}</td><td>RR</td><td>${r.rr??"—"}</td></tr><tr><td>Risk AI</td><td>${r.risk_pct??"—"}%</td><td>Lot</td><td>${r.lot??0}</td></tr><tr><td>Risk aktual</td><td colspan="3">${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</td></tr></table><p class="muted">Kualitas: ${esc(r.setup_quality||"—")} · Confidence: ${r.confidence??"—"}/100</p><ul>${conf}</ul><p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||r.risk_guard_reason||"—")}</p></div>`}
-function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function analyze(){let ids=[["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]],fd=new FormData(),count=0;ids.forEach(([id,label])=>{let f=el(id).files[0];if(f){fd.append("files",f);fd.append("labels",label);count++}});if(!count){el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";return}fd.append("note",el("note").value);el("analyze").disabled=true;el("analyzeMsg").textContent="Mengirim screenshot ke OpenRouter...";try{let d=await req("/api/analyze",{method:"POST",body:fd});el("result").innerHTML=drawResult(d.result);el("analyzeMsg").textContent="Analisis tersimpan.";if(d.result.entry!=null)el("entry").value=d.result.entry;if(d.result.sl!=null)el("sl").value=d.result.sl;if(d.result.tp!=null)el("tp").value=d.result.tp;if(d.result.lot)el("lot").value=d.result.lot;el("side").value=d.result.decision==="SELL"?"SELL":"BUY";await refresh()}catch(e){el("analyzeMsg").textContent=e.message}finally{el("analyze").disabled=false}}
+
+function makeRequestId(){
+ return (window.crypto&&crypto.randomUUID)?crypto.randomUUID():
+ ("mixyy-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+}
+
+async function login(){
+ password=el("pw").value;
+ try{
+  await refresh();
+  localStorage.setItem("mixyy_mobile_pw",password);
+  el("login").classList.add("hidden");
+  el("app").classList.remove("hidden");
+ }catch(e){el("loginMsg").textContent=e.message}
+}
+
+function drawResult(r){
+ let conf=(r.confirmations||[]).map(x=>"<li>"+esc(x)+"</li>").join("");
+ return `<div class="result">
+ <div class="decision ${esc(r.decision)}">${esc(r.decision)}</div>
+ <p>${esc(r.reason||"")}</p>
+ <table>
+ <tr><td>Entry</td><td>${r.entry??"—"}</td><td>SL</td><td>${r.sl??"—"}</td></tr>
+ <tr><td>TP</td><td>${r.tp??"—"}</td><td>RR</td><td>${r.rr??"—"}</td></tr>
+ <tr><td>Risk AI</td><td>${r.risk_pct??"—"}%</td><td>Lot</td><td>${r.lot??0}</td></tr>
+ <tr><td>Risk aktual</td><td colspan="3">${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</td></tr>
+ </table>
+ <p class="muted">Kualitas: ${esc(r.setup_quality||"—")} · Confidence: ${r.confidence??"—"}/100</p>
+ <ul>${conf}</ul>
+ <p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||r.risk_guard_reason||"—")}</p>
+ </div>`;
+}
+
+function esc(x){
+ return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function analyze(){
+ let ids=[["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]];
+ let fd=new FormData(),count=0;
+ ids.forEach(([id,label])=>{
+  let f=el(id).files[0];
+  if(f){fd.append("files",f);fd.append("labels",label);count++}
+ });
+ if(!count){el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";return}
+ fd.append("note",el("note").value);
+ el("analyze").disabled=true;
+ el("analyzeMsg").textContent="Mengirim screenshot ke OpenRouter...";
+ try{
+  let d=await req("/api/analyze",{method:"POST",body:fd});
+  el("result").innerHTML=drawResult(d.result);
+  el("analyzeMsg").textContent="Analisis tersimpan.";
+  if(d.result.entry!=null)el("entry").value=d.result.entry;
+  if(d.result.sl!=null)el("sl").value=d.result.sl;
+  if(d.result.tp!=null)el("tp").value=d.result.tp;
+  if(d.result.lot)el("lot").value=d.result.lot;
+  el("side").value=d.result.decision==="SELL"?"SELL":"BUY";
+  await refresh();
+ }catch(e){el("analyzeMsg").textContent=e.message}
+ finally{el("analyze").disabled=false}
+}
+
 async function saveTrade(){
  const btn=el("saveTradeBtn");
  if(btn.disabled)return;
+
  const pnlText=el("pnl").value;
- if(pnlText.trim()===""||!Number.isFinite(Number(pnlText))){el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";return}
- if(!pendingJournalRequestId){
-   pendingJournalRequestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():
-     ("mixyy-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+ if(pnlText.trim()===""||!Number.isFinite(Number(pnlText))){
+  el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";
+  return;
  }
+
+ if(!pendingJournalRequestId)pendingJournalRequestId=makeRequestId();
+
  const b={
-   side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),
-   lot:num("lot"),pnl:Number(pnlText),note:el("tradeNote").value,
-   request_id:pendingJournalRequestId
+  side:el("side").value,
+  entry:num("entry"),sl:num("sl"),tp:num("tp"),
+  lot:num("lot"),pnl:Number(pnlText),
+  note:el("tradeNote").value,
+  request_id:pendingJournalRequestId
  };
+
  btn.disabled=true;
  btn.textContent="MENYIMPAN...";
  el("journalMsg").textContent="Sedang menyimpan jurnal...";
+
  try{
-   let d=await req("/api/journal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
-   pendingJournalRequestId=null;
-   el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);
-   el("pnl").value="";
-   el("tradeNote").value="";
-   await refresh();
+  let d=await req("/api/journal",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify(b)
+  });
+
+  pendingJournalRequestId=null;
+  el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);
+  el("pnl").value="";
+  el("tradeNote").value="";
+
+  try{await refresh()}
+  catch(e){el("journalMsg").textContent="Trade tersimpan, tetapi refresh gagal: "+e.message}
  }catch(e){
-   el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem akan mencegah duplikat.";
+  el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem akan mencegah duplikat.";
  }finally{
-   btn.disabled=false;
-   btn.textContent="SIMPAN KE JURNAL";
+  btn.disabled=false;
+  btn.textContent="SIMPAN KE JURNAL";
  }
 }
+
+async function saveCashflow(){
+ const btn=el("saveCashflowBtn");
+ if(btn.disabled)return;
+
+ const amountText=el("flowAmount").value;
+ const amount=Number(amountText);
+
+ if(amountText.trim()===""||!Number.isFinite(amount)||amount<=0){
+  el("cashflowMsg").textContent="Masukkan nominal lebih besar dari 0.";
+  return;
+ }
+
+ if(!pendingCashflowRequestId)pendingCashflowRequestId=makeRequestId();
+
+ const payload={
+  flow_type:el("flowType").value,
+  amount,
+  note:el("flowNote").value,
+  request_id:pendingCashflowRequestId
+ };
+
+ btn.disabled=true;
+ btn.textContent="MENYIMPAN...";
+ el("cashflowMsg").textContent="Menyimpan transaksi...";
+
+ try{
+  const d=await req("/api/cashflow",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify(payload)
+  });
+
+  pendingCashflowRequestId=null;
+  el("flowAmount").value="";
+  el("flowNote").value="";
+  el("cashflowMsg").textContent="Transaksi tersimpan. Balance baru: "+fmt(d.equity.balance);
+
+  try{await refresh()}
+  catch(e){el("cashflowMsg").textContent="Transaksi tersimpan, tetapi refresh gagal: "+e.message}
+ }catch(e){
+  el("cashflowMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem mencegah duplikat.";
+ }finally{
+  btn.disabled=false;
+  btn.textContent="SIMPAN DEPOSIT / WITHDRAW";
+ }
+}
+
+async function deleteCashflow(id){
+ if(!Number.isSafeInteger(id)||id<1)return;
+ if(!confirm("Hapus transaksi deposit/withdraw ini? Balance akan dihitung ulang."))return;
+
+ try{
+  await req("/api/cashflow/"+id,{method:"DELETE"});
+  el("cashflowMsg").textContent="Transaksi #"+id+" berhasil dihapus.";
+  await refresh();
+ }catch(e){el("cashflowMsg").textContent="Gagal menghapus: "+e.message}
+}
+
 async function deleteTrade(id){
  if(!Number.isSafeInteger(id)||id<1)return;
  if(!confirm("Hapus jurnal trade ini? Statistik akan dihitung ulang."))return;
+
  try{
-   await req("/api/journal/"+id,{method:"DELETE"});
-   el("journalMsg").textContent="Jurnal #"+id+" berhasil dihapus.";
-   await refresh();
+  await req("/api/journal/"+id,{method:"DELETE"});
+  el("journalMsg").textContent="Jurnal #"+id+" berhasil dihapus.";
+  await refresh();
  }catch(e){el("journalMsg").textContent="Gagal menghapus: "+e.message}
 }
+
 function num(id){return el(id).value===""?null:Number(el(id).value)}
+
 async function refresh(){
- let [s,a,t]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal")]);
+ let [s,a,t,c]=await Promise.all([
+  req("/api/status"),
+  req("/api/analyses"),
+  req("/api/journal"),
+  req("/api/cashflow")
+ ]);
+
  el("balance").textContent=fmt(s.equity.balance);
  el("net").textContent=fmt(s.equity.net_pnl);
  el("win").textContent=s.equity.win_rate+"%";
- el("analyses").innerHTML=a.map(x=>`<div class="history"><b class="${esc(x.decision)}">${esc(x.decision)}</b> · ${esc(x.created_at)}<br><span class="muted">${esc(x.result.reason||"")}</span></div>`).join("")||"Belum ada analisis";
- el("trades").innerHTML=t.map(x=>`<div class="history"><div class="trade-top"><div class="trade-info"><b>${esc(x.side)} · ${fmt(x.pnl)}</b><br><span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span></div><button class="delete" onclick="deleteTrade(${Number(x.id)})">HAPUS</button></div>${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}</div>`).join("")||"Belum ada trade";
+
+ el("analyses").innerHTML=a.map(x=>
+  `<div class="history"><b class="${esc(x.decision)}">${esc(x.decision)}</b> · ${esc(x.created_at)}<br><span class="muted">${esc(x.result.reason||"")}</span></div>`
+ ).join("")||"Belum ada analisis";
+
+ el("trades").innerHTML=t.map(x=>
+  `<div class="history">
+   <div class="trade-top">
+    <div class="trade-info"><b>${esc(x.side)} · ${fmt(x.pnl)}</b><br><span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span></div>
+    <button class="delete" onclick="deleteTrade(${Number(x.id)})">HAPUS</button>
+   </div>
+   ${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}
+  </div>`
+ ).join("")||"Belum ada trade";
+
+ el("cashflows").innerHTML=c.map(x=>{
+  const isDeposit=x.flow_type==="DEPOSIT";
+  return `<div class="history">
+   <div class="trade-top">
+    <div class="trade-info">
+     <b style="color:${isDeposit?"var(--green)":"var(--amber)"}">${isDeposit?"DEPOSIT +":"WITHDRAW −"} ${fmt(x.amount)}</b><br>
+     <span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span>
+    </div>
+    <button class="delete" onclick="deleteCashflow(${Number(x.id)})">HAPUS</button>
+   </div>
+   ${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}
+  </div>`;
+ }).join("")||"Belum ada transaksi deposit/withdraw";
 }
-if(password){el("pw").value=password;login()}
-</script></body></html>
+
+if(password){
+ el("pw").value=password;
+ login();
+}
+</script>
+</body>
+</html>
