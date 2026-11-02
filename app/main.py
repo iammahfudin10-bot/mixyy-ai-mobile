@@ -1,15 +1,28 @@
-import os, io
+import os
+import io
+
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from PIL import Image
+
 from .db import (
-    init_db, save_analysis, get_analyses, add_trade, get_trades,
-    delete_trade, add_cashflow, get_cashflows, delete_cashflow, equity
+    init_db,
+    save_analysis,
+    get_analyses,
+    add_trade,
+    get_trades,
+    delete_trade,
+    add_cashflow,
+    get_cashflows,
+    delete_cashflow,
+    equity
 )
+
 from .ai import analyze_images
 from .risk import validate_and_size
+
 
 app = FastAPI(title="MIXYY AI Mobile")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -22,8 +35,10 @@ def startup():
 
 def authorize(request: Request):
     expected = os.getenv("APP_PASSWORD", "")
+
     if not expected or expected == "buat-password-dashboard-yang-panjang":
         raise HTTPException(503, "APP_PASSWORD belum dikonfigurasi.")
+
     if request.headers.get("X-App-Password", "") != expected:
         raise HTTPException(401, "Password dashboard salah.")
 
@@ -43,8 +58,18 @@ def manifest():
         "background_color": "#090d16",
         "theme_color": "#090d16",
         "icons": [
-            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+            {
+                "src": "/static/icons/icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any"
+            },
+            {
+                "src": "/static/icons/icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any"
+            }
         ]
     }
 
@@ -57,6 +82,7 @@ def health():
 @app.get("/api/status")
 def status(request: Request):
     authorize(request)
+
     return {
         "equity": equity(),
         "model": os.getenv("OPENROUTER_MODEL", "not set"),
@@ -73,47 +99,97 @@ async def analyze(
     note: str = Form("")
 ):
     authorize(request)
+
     if not files or len(files) > 4:
         raise HTTPException(400, "Upload 1 sampai 4 screenshot sekaligus.")
+
     if len(files) != len(labels):
         raise HTTPException(400, "Setiap gambar harus punya label timeframe.")
 
     images = []
-    for f, label in zip(files, labels):
-        if f.content_type not in ("image/jpeg", "image/png", "image/webp"):
-            raise HTTPException(400, "Format gambar harus JPG, PNG, atau WEBP.")
-        raw = await f.read()
+
+    for file, label in zip(files, labels):
+        if file.content_type not in (
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ):
+            raise HTTPException(
+                400,
+                "Format gambar harus JPG, PNG, atau WEBP."
+            )
+
+        raw = await file.read()
+
         if len(raw) > 8 * 1024 * 1024:
             raise HTTPException(413, "Maksimal 8 MB per gambar.")
+
         try:
-            im = Image.open(io.BytesIO(raw))
-            im.verify()
+            image = Image.open(io.BytesIO(raw))
+            image.verify()
         except Exception:
             raise HTTPException(400, "Ada file gambar yang tidak valid.")
-        images.append((label, f.content_type, raw))
+
+        images.append((label, file.content_type, raw))
 
     try:
-        result = await analyze_images(images, note)
+        # Ambil kondisi akun TERBARU sebelum meminta AI menganalisis.
         eq = equity()
-        result = validate_and_size(result, eq["balance"], eq["today_pnl"])
+
+        account_context = {
+            "initial_balance": eq["initial_balance"],
+            "balance": eq["balance"],
+            "equity": eq.get("equity", eq["balance"]),
+            "deposits": eq.get("deposits", 0),
+            "withdrawals": eq.get("withdrawals", 0),
+            "cashflow_net": eq.get("cashflow_net", 0),
+            "net_pnl": eq["net_pnl"],
+            "today_pnl": eq["today_pnl"],
+            "trades": eq["trades"],
+            "wins": eq["wins"],
+            "losses": eq["losses"],
+            "win_rate": eq["win_rate"]
+        }
+
+        # Kirim chart + konteks akun ke OpenRouter.
+        result = await analyze_images(
+            images,
+            note,
+            account_context
+        )
+
+        # Validasi dan sizing tetap dilakukan oleh risk.py.
+        result = validate_and_size(
+            result,
+            eq["balance"],
+            eq["today_pnl"]
+        )
+
         saved = save_analysis(result, note)
+
         return {
             "id": saved["id"],
             "created_at": saved["created_at"].isoformat(),
-            "result": result
+            "result": result,
+            "account_context": account_context
         }
+
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(502, str(e))
+
+    except Exception as error:
+        raise HTTPException(502, str(error))
 
 
 @app.get("/api/analyses")
 def analyses(request: Request):
     authorize(request)
+
     rows = get_analyses()
-    for r in rows:
-        r["created_at"] = r["created_at"].isoformat()
+
+    for row in rows:
+        row["created_at"] = row["created_at"].isoformat()
+
     return rows
 
 
@@ -125,72 +201,114 @@ class Trade(BaseModel):
     lot: float | None = None
     pnl: float
     note: str = ""
-    request_id: str | None = Field(default=None, min_length=1, max_length=100)
+    request_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
 
 
 @app.post("/api/journal")
 def journal(request: Request, data: Trade):
     authorize(request)
+
     saved = add_trade(data.model_dump())
-    return {"id": saved["id"], "equity": equity()}
+
+    return {
+        "id": saved["id"],
+        "equity": equity()
+    }
 
 
 @app.get("/api/journal")
 def journal_list(request: Request):
     authorize(request)
+
     rows = get_trades()
-    for r in rows:
-        r["created_at"] = r["created_at"].isoformat()
+
+    for row in rows:
+        row["created_at"] = row["created_at"].isoformat()
+
     return rows
 
 
 @app.delete("/api/journal/{trade_id}")
 def journal_delete(request: Request, trade_id: int):
     authorize(request)
+
     if trade_id < 1:
         raise HTTPException(400, "ID jurnal tidak valid.")
+
     deleted = delete_trade(trade_id)
+
     if not deleted:
-        raise HTTPException(404, "Jurnal tidak ditemukan atau sudah dihapus.")
-    return {"deleted": True, "id": trade_id, "equity": equity()}
+        raise HTTPException(
+            404,
+            "Jurnal tidak ditemukan atau sudah dihapus."
+        )
+
+    return {
+        "deleted": True,
+        "id": trade_id,
+        "equity": equity()
+    }
 
 
-# MODEL DEPOSIT / WITHDRAW
 class Cashflow(BaseModel):
     flow_type: str = Field(pattern="^(DEPOSIT|WITHDRAW)$")
     amount: float = Field(gt=0, allow_inf_nan=False)
     note: str = Field(default="", max_length=500)
-    request_id: str | None = Field(default=None, min_length=1, max_length=100)
+    request_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100
+    )
 
 
-# SIMPAN DEPOSIT / WITHDRAW
 @app.post("/api/cashflow")
 def cashflow_create(request: Request, data: Cashflow):
     authorize(request)
+
     saved = add_cashflow(data.model_dump())
-    return {"id": saved["id"], "equity": equity()}
+
+    return {
+        "id": saved["id"],
+        "equity": equity()
+    }
 
 
-# AMBIL RIWAYAT DEPOSIT / WITHDRAW
 @app.get("/api/cashflow")
 def cashflow_list(request: Request):
     authorize(request)
+
     rows = get_cashflows()
-    for r in rows:
-        r["created_at"] = r["created_at"].isoformat()
+
+    for row in rows:
+        row["created_at"] = row["created_at"].isoformat()
+
     return rows
 
 
-# HAPUS DEPOSIT / WITHDRAW
 @app.delete("/api/cashflow/{cashflow_id}")
 def cashflow_delete(request: Request, cashflow_id: int):
     authorize(request)
+
     if cashflow_id < 1:
         raise HTTPException(400, "ID cashflow tidak valid.")
+
     deleted = delete_cashflow(cashflow_id)
+
     if not deleted:
-        raise HTTPException(404, "Transaksi tidak ditemukan atau sudah dihapus.")
-    return {"deleted": True, "id": cashflow_id, "equity": equity()}
+        raise HTTPException(
+            404,
+            "Transaksi tidak ditemukan atau sudah dihapus."
+        )
+
+    return {
+        "deleted": True,
+        "id": cashflow_id,
+        "equity": equity()
+    }
 
 
 @app.get("/api/equity")
