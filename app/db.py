@@ -1,3 +1,4 @@
+
 import os
 import psycopg
 from psycopg.rows import dict_row
@@ -32,6 +33,14 @@ def init_db():
             pnl DOUBLE PRECISION NOT NULL,
             note TEXT
         )""")
+        conn.execute("""
+            ALTER TABLE journal
+            ADD COLUMN IF NOT EXISTS request_id TEXT
+        """)
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS journal_request_id_unique
+            ON journal(request_id)
+        """)
         conn.commit()
 
 def save_analysis(result, note=""):
@@ -54,17 +63,47 @@ def get_analyses(limit=30):
 
 def add_trade(data):
     with connect() as conn:
-        row = conn.execute("""
-          INSERT INTO journal(side,entry,sl,tp,lot,pnl,note)
-          VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id,created_at
-        """, (data["side"],data.get("entry"),data.get("sl"),data.get("tp"),
-              data.get("lot"),float(data["pnl"]),data.get("note",""))).fetchone()
+        request_id = data.get("request_id")
+        if request_id:
+            row = conn.execute("""
+                INSERT INTO journal(side,entry,sl,tp,lot,pnl,note,request_id)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                ON CONFLICT (request_id) DO UPDATE
+                SET request_id = EXCLUDED.request_id
+                RETURNING id,created_at
+            """, (
+                data["side"], data.get("entry"), data.get("sl"),
+                data.get("tp"), data.get("lot"), float(data["pnl"]),
+                data.get("note",""), request_id
+            )).fetchone()
+        else:
+            row = conn.execute("""
+                INSERT INTO journal(side,entry,sl,tp,lot,pnl,note)
+                VALUES (%s,%s,%s,%s,%s,%s,%s)
+                RETURNING id,created_at
+            """, (
+                data["side"], data.get("entry"), data.get("sl"),
+                data.get("tp"), data.get("lot"), float(data["pnl"]),
+                data.get("note","")
+            )).fetchone()
         conn.commit()
         return row
 
 def get_trades(limit=50):
     with connect() as conn:
-        return conn.execute("SELECT * FROM journal ORDER BY id DESC LIMIT %s",(limit,)).fetchall()
+        return conn.execute(
+            "SELECT * FROM journal ORDER BY id DESC LIMIT %s",
+            (limit,)
+        ).fetchall()
+
+def delete_trade(trade_id):
+    with connect() as conn:
+        row = conn.execute(
+            "DELETE FROM journal WHERE id=%s RETURNING id",
+            (trade_id,)
+        ).fetchone()
+        conn.commit()
+        return row is not None
 
 def equity():
     initial=float(os.getenv("ACCOUNT_BALANCE","10"))
@@ -79,10 +118,15 @@ def equity():
           ),0) today_pnl
           FROM journal
         """,(tz,tz)).fetchone()
-    net=float(row["net"]); n=int(row["trades"]); wins=int(row["wins"])
+    net=float(row["net"])
+    n=int(row["trades"])
+    wins=int(row["wins"])
     return {
-      "initial_balance":initial,"balance":round(initial+net,2),
-      "net_pnl":round(net,2),"trades":n,"wins":wins,
+      "initial_balance":initial,
+      "balance":round(initial+net,2),
+      "net_pnl":round(net,2),
+      "trades":n,
+      "wins":wins,
       "losses":int(row["losses"]),
       "win_rate":round(wins/n*100,2) if n else 0,
       "today_pnl":round(float(row["today_pnl"]),2)
