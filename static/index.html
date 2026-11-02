@@ -13,11 +13,13 @@ h2{font-size:16px;margin:0 0 12px}.metrics{display:grid;grid-template-columns:re
 label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
 input,select,textarea{width:100%;border:1px solid var(--line);background:#0a1220;color:var(--text);padding:12px;border-radius:10px;font:inherit}
 input[type=file]{padding:10px}textarea{min-height:68px}button{border:0;border-radius:11px;background:var(--blue);color:#07101b;font-weight:800;padding:13px 15px;width:100%;font-size:14px}
-button.secondary{background:#24334b;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.55}
+button.secondary{background:#24334b;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.55;cursor:wait}
+button.delete{width:auto;background:#3a202b;color:#ffb0bb;border:1px solid #75404d;padding:7px 10px;font-size:11px}
 .row{display:flex;gap:8px}.row>*{flex:1}.result{background:#0a1422;border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:12px}
 .decision{font-size:24px;font-weight:900}.BUY{color:var(--green)}.SELL{color:var(--amber)}.SKIP{color:var(--muted)}
 table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}td{padding:7px 4px;border-bottom:1px solid #263449}
-.note{font-size:11px;line-height:1.55;color:var(--muted)}.hidden{display:none}.history{padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.note{font-size:11px;line-height:1.55;color:var(--muted)}.hidden{display:none}.history{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.trade-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.trade-info{min-width:0}
 @media(max-width:420px){main{padding:12px 10px}.metrics{grid-template-columns:1fr 1fr}.metric:last-child{grid-column:span 2}}
 </style></head>
 <body><main>
@@ -44,7 +46,7 @@ table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}td{paddi
  <div class="row"><div><label>Entry</label><input id="entry" type="number" step="0.01"></div><div><label>SL</label><input id="sl" type="number" step="0.01"></div><div><label>TP</label><input id="tp" type="number" step="0.01"></div></div>
  <label>Realized P/L USD (profit positif, loss negatif)</label><input id="pnl" type="number" step="0.01" placeholder="Contoh: -2 atau 3.50">
  <label>Catatan</label><textarea id="tradeNote" placeholder="Evaluasi trade..."></textarea>
- <button class="secondary" onclick="saveTrade()">SIMPAN KE JURNAL</button><div class="muted" id="journalMsg" style="margin-top:8px"></div>
+ <button id="saveTradeBtn" class="secondary" onclick="saveTrade()">SIMPAN KE JURNAL</button><div class="muted" id="journalMsg" style="margin-top:8px"></div>
 </section>
 <section class="card"><h2>Riwayat Analisis</h2><div id="analyses" class="muted">Belum ada analisis.</div></section>
 <section class="card"><h2>Riwayat Trade</h2><div id="trades" class="muted">Belum ada trade.</div></section>
@@ -52,15 +54,62 @@ table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}td{paddi
 </div></main>
 <script>
 let password=localStorage.getItem("mixyy_mobile_pw")||"";
+let pendingJournalRequestId=null;
 const el=id=>document.getElementById(id);
 async function req(url,opt={}){opt.headers={...(opt.headers||{}),"X-App-Password":password};let r=await fetch(url,opt),d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||"Request error");return d}
 function fmt(v){return "$"+Number(v||0).toFixed(2)}
 async function login(){password=el("pw").value;try{await refresh();localStorage.setItem("mixyy_mobile_pw",password);el("login").classList.add("hidden");el("app").classList.remove("hidden")}catch(e){el("loginMsg").textContent=e.message}}
-function drawResult(r){let conf=(r.confirmations||[]).map(x=>"<li>"+esc(x)+"</li>").join("");return `<div class="result"><div class="decision ${r.decision}">${r.decision}</div><p>${esc(r.reason||"")}</p><table><tr><td>Entry</td><td>${r.entry??"—"}</td><td>SL</td><td>${r.sl??"—"}</td></tr><tr><td>TP</td><td>${r.tp??"—"}</td><td>RR</td><td>${r.rr??"—"}</td></tr><tr><td>Risk AI</td><td>${r.risk_pct??"—"}%</td><td>Lot</td><td>${r.lot??0}</td></tr><tr><td>Risk aktual</td><td colspan="3">${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</td></tr></table><p class="muted">Kualitas: ${esc(r.setup_quality||"—")} · Confidence: ${r.confidence??"—"}/100</p><ul>${conf}</ul><p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||r.risk_guard_reason||"—")}</p></div>`}
+function drawResult(r){let conf=(r.confirmations||[]).map(x=>"<li>"+esc(x)+"</li>").join("");return `<div class="result"><div class="decision ${esc(r.decision)}">${esc(r.decision)}</div><p>${esc(r.reason||"")}</p><table><tr><td>Entry</td><td>${r.entry??"—"}</td><td>SL</td><td>${r.sl??"—"}</td></tr><tr><td>TP</td><td>${r.tp??"—"}</td><td>RR</td><td>${r.rr??"—"}</td></tr><tr><td>Risk AI</td><td>${r.risk_pct??"—"}%</td><td>Lot</td><td>${r.lot??0}</td></tr><tr><td>Risk aktual</td><td colspan="3">${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</td></tr></table><p class="muted">Kualitas: ${esc(r.setup_quality||"—")} · Confidence: ${r.confidence??"—"}/100</p><ul>${conf}</ul><p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||r.risk_guard_reason||"—")}</p></div>`}
 function esc(x){return String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function analyze(){let ids=[["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]],fd=new FormData(),count=0;ids.forEach(([id,label])=>{let f=el(id).files[0];if(f){fd.append("files",f);fd.append("labels",label);count++}});if(!count){el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";return}fd.append("note",el("note").value);el("analyze").disabled=true;el("analyzeMsg").textContent="Mengirim screenshot ke OpenRouter...";try{let d=await req("/api/analyze",{method:"POST",body:fd});el("result").innerHTML=drawResult(d.result);el("analyzeMsg").textContent="Analisis tersimpan.";if(d.result.entry!=null)el("entry").value=d.result.entry;if(d.result.sl!=null)el("sl").value=d.result.sl;if(d.result.tp!=null)el("tp").value=d.result.tp;if(d.result.lot)el("lot").value=d.result.lot;el("side").value=d.result.decision==="SELL"?"SELL":"BUY";await refresh()}catch(e){el("analyzeMsg").textContent=e.message}finally{el("analyze").disabled=false}}
-async function saveTrade(){try{let b={side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),lot:num("lot"),pnl:Number(el("pnl").value),note:el("tradeNote").value};let d=await req("/api/journal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);await refresh()}catch(e){el("journalMsg").textContent=e.message}}
+async function saveTrade(){
+ const btn=el("saveTradeBtn");
+ if(btn.disabled)return;
+ const pnlText=el("pnl").value;
+ if(pnlText.trim()===""||!Number.isFinite(Number(pnlText))){el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";return}
+ if(!pendingJournalRequestId){
+   pendingJournalRequestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():
+     ("mixyy-"+Date.now()+"-"+Math.random().toString(16).slice(2));
+ }
+ const b={
+   side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),
+   lot:num("lot"),pnl:Number(pnlText),note:el("tradeNote").value,
+   request_id:pendingJournalRequestId
+ };
+ btn.disabled=true;
+ btn.textContent="MENYIMPAN...";
+ el("journalMsg").textContent="Sedang menyimpan jurnal...";
+ try{
+   let d=await req("/api/journal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+   pendingJournalRequestId=null;
+   el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);
+   el("pnl").value="";
+   el("tradeNote").value="";
+   await refresh();
+ }catch(e){
+   el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem akan mencegah duplikat.";
+ }finally{
+   btn.disabled=false;
+   btn.textContent="SIMPAN KE JURNAL";
+ }
+}
+async function deleteTrade(id){
+ if(!Number.isSafeInteger(id)||id<1)return;
+ if(!confirm("Hapus jurnal trade ini? Statistik akan dihitung ulang."))return;
+ try{
+   await req("/api/journal/"+id,{method:"DELETE"});
+   el("journalMsg").textContent="Jurnal #"+id+" berhasil dihapus.";
+   await refresh();
+ }catch(e){el("journalMsg").textContent="Gagal menghapus: "+e.message}
+}
 function num(id){return el(id).value===""?null:Number(el(id).value)}
-async function refresh(){let [s,a,t]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal")]);el("balance").textContent=fmt(s.equity.balance);el("net").textContent=fmt(s.equity.net_pnl);el("win").textContent=s.equity.win_rate+"%";el("analyses").innerHTML=a.map(x=>`<div class="history"><b class="${x.decision}">${x.decision}</b> · ${x.created_at}<br><span class="muted">${esc(x.result.reason||"")}</span></div>`).join("")||"Belum ada analisis";el("trades").innerHTML=t.map(x=>`<div class="history">${x.side} · ${fmt(x.pnl)}<br><span class="muted">${x.created_at}</span></div>`).join("")||"Belum ada trade"}
+async function refresh(){
+ let [s,a,t]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal")]);
+ el("balance").textContent=fmt(s.equity.balance);
+ el("net").textContent=fmt(s.equity.net_pnl);
+ el("win").textContent=s.equity.win_rate+"%";
+ el("analyses").innerHTML=a.map(x=>`<div class="history"><b class="${esc(x.decision)}">${esc(x.decision)}</b> · ${esc(x.created_at)}<br><span class="muted">${esc(x.result.reason||"")}</span></div>`).join("")||"Belum ada analisis";
+ el("trades").innerHTML=t.map(x=>`<div class="history"><div class="trade-top"><div class="trade-info"><b>${esc(x.side)} · ${fmt(x.pnl)}</b><br><span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span></div><button class="delete" onclick="deleteTrade(${Number(x.id)})">HAPUS</button></div>${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}</div>`).join("")||"Belum ada trade";
+}
 if(password){el("pw").value=password;login()}
 </script></body></html>
