@@ -1,5 +1,6 @@
 import os
 import io
+import math
 
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import HTMLResponse
@@ -26,6 +27,11 @@ from .risk import validate_and_size
 
 app = FastAPI(title="MIXYY AI Mobile")
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# Risk per trade yang bisa dipilih user (persen dari balance)
+MIN_RISK_PCT = 0.1
+MAX_RISK_PCT = float(os.getenv("MAX_RISK_PCT", "20"))
+DEFAULT_RISK_PCT = float(os.getenv("DEFAULT_RISK_PCT", "10"))
 
 
 @app.on_event("startup")
@@ -87,7 +93,12 @@ def status(request: Request):
         "equity": equity(),
         "model": os.getenv("OPENROUTER_MODEL", "not set"),
         "mode": "manual screenshot only",
-        "timezone": os.getenv("TIMEZONE", "Asia/Jakarta")
+        "timezone": os.getenv("TIMEZONE", "Asia/Jakarta"),
+        "risk": {
+            "min": MIN_RISK_PCT,
+            "max": MAX_RISK_PCT,
+            "default": DEFAULT_RISK_PCT
+        }
     }
 
 
@@ -96,7 +107,8 @@ async def analyze(
     request: Request,
     files: list[UploadFile] = File(...),
     labels: list[str] = Form(...),
-    note: str = Form("")
+    note: str = Form(""),
+    risk_pct: float | None = Form(None)
 ):
     authorize(request)
 
@@ -105,6 +117,21 @@ async def analyze(
 
     if len(files) != len(labels):
         raise HTTPException(400, "Setiap gambar harus punya label timeframe.")
+
+    # Risk dipilih user. Kalau tidak dikirim, pakai default.
+    if risk_pct is None:
+        risk_pct = DEFAULT_RISK_PCT
+
+    if not math.isfinite(risk_pct) or not (MIN_RISK_PCT <= risk_pct <= MAX_RISK_PCT):
+        raise HTTPException(
+            400,
+            f"Risk harus antara {MIN_RISK_PCT:g}% dan {MAX_RISK_PCT:g}%."
+        )
+
+    if risk_pct == int(risk_pct):
+        risk_pct = int(risk_pct)
+    else:
+        risk_pct = round(risk_pct, 2)
 
     images = []
 
@@ -151,11 +178,12 @@ async def analyze(
             "win_rate": eq["win_rate"]
         }
 
-        # Kirim chart + konteks akun ke OpenRouter.
+        # Kirim chart + konteks akun + risk pilihan user ke OpenRouter.
         result = await analyze_images(
             images,
             note,
-            account_context
+            account_context,
+            risk_pct=risk_pct
         )
 
         # Validasi dan sizing tetap dilakukan oleh risk.py.
