@@ -18,7 +18,9 @@ from .db import (
     add_cashflow,
     get_cashflows,
     delete_cashflow,
-    equity
+    equity,
+    equity_curve,
+    setup_stats
 )
 
 from .ai import analyze_images
@@ -229,6 +231,9 @@ class Trade(BaseModel):
     lot: float | None = None
     pnl: float
     note: str = ""
+    setup_type: str | None = Field(default=None, max_length=20)
+    risk_pct: float | None = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    analysis_id: int | None = Field(default=None, ge=1)
     request_id: str | None = Field(
         default=None,
         min_length=1,
@@ -343,3 +348,15 @@ def cashflow_delete(request: Request, cashflow_id: int):
 def equity_route(request: Request):
     authorize(request)
     return equity()
+
+
+@app.get("/api/equity-curve")
+def equity_curve_route(request: Request):
+    authorize(request)
+    return equity_curve()
+
+
+@app.get("/api/stats/setups")
+def setup_stats_route(request: Request):
+    authorize(request)
+    return setup_stats()
