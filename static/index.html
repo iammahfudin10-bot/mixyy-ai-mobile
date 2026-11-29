@@ -65,6 +65,7 @@ details p{font-size:13px;margin:8px 0}details ul{margin:6px 0;padding-left:18px;
 .h:last-child{border:0}.h .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .h .r{color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
 .sc{max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+.chart{width:100%;height:auto;display:block;background:var(--bg);border-radius:10px;margin:10px 0 8px}
 .colL,.colR{display:contents}
 .pg{display:none}
 body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .pg[data-t=k]{display:block}
@@ -127,6 +128,8 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
    <h2>Catat hasil trade</h2>
    <div class="row"><div><label class="l">Arah</label><select id="side"><option>BUY</option><option>SELL</option></select></div><div><label class="l">Lot</label><input id="lot" type="number" step="0.01" inputmode="decimal"></div></div>
    <div class="row"><div><label class="l">Entry</label><input id="entry" type="number" step="0.01" inputmode="decimal"></div><div><label class="l">SL</label><input id="sl" type="number" step="0.01" inputmode="decimal"></div><div><label class="l">TP</label><input id="tp" type="number" step="0.01" inputmode="decimal"></div></div>
+   <label class="l" for="setup">Tipe setup (untuk statistik)</label>
+   <select id="setup"><option value="">Tanpa tag</option><option>OB</option><option>FVG</option><option>OB+FVG</option><option>Lainnya</option></select>
    <label class="l">Realized P/L USD (profit positif, loss negatif)</label>
    <input id="pnl" type="number" step="0.01" inputmode="decimal" placeholder="Contoh: -2 atau 3.50">
    <label class="l">Catatan</label>
@@ -134,6 +137,8 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
    <button id="saveTradeBtn" class="sec" onclick="saveTrade()">Simpan ke jurnal</button>
    <div class="hint" id="journalMsg"></div>
   </section>
+  <section class="pg card" data-t="j"><h2>Grafik equity</h2><div class="sub">Saldo berjalan dari modal awal, termasuk deposit dan withdraw. Drawdown dihitung dari P/L trading saja.</div><div id="curve"></div></section>
+  <section class="pg card" data-t="j"><h2>Statistik per setup</h2><div class="sub">Angka baru berarti setelah puluhan trade per tipe. Sebelum itu, anggap sebagai gambaran awal.</div><div id="setups" class="muted" style="margin-top:8px">Belum ada trade.</div></section>
   <section class="pg card" data-t="j"><h2>Riwayat trade</h2><div id="trades" class="sc muted">Belum ada trade.</div></section>
   <section class="pg card" data-t="j"><h2>Riwayat analisis</h2><div id="analyses" class="sc muted">Belum ada analisis.</div></section>
   <section class="pg card" data-t="k">
@@ -263,6 +268,8 @@ async function analyze(){
   if(r.tp!=null)el("tp").value=r.tp;
   if(r.lot)el("lot").value=r.lot;
   el("side").value=r.decision==="SELL"?"SELL":"BUY";
+  window.lastAn=r.decision==="SKIP"?null:{id:d.id,risk:r.risk_pct??null};
+  el("setup").value=["OB","FVG","OB+FVG"].includes(r.poi_type)&&r.decision!=="SKIP"?r.poi_type:"";
   await refresh();
  }catch(e){el("analyzeMsg").textContent=e.message}
  finally{el("analyze").disabled=false}
@@ -273,13 +280,13 @@ async function saveTrade(){
  const t=el("pnl").value;
  if(t.trim()===""||!Number.isFinite(Number(t))){el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";return}
  if(!pendingJournalRequestId)pendingJournalRequestId=makeRequestId();
- const payload={side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),lot:num("lot"),pnl:Number(t),note:el("tradeNote").value,request_id:pendingJournalRequestId};
+ const payload={side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),lot:num("lot"),pnl:Number(t),note:el("tradeNote").value,setup_type:el("setup").value||null,risk_pct:window.lastAn?window.lastAn.risk:null,analysis_id:window.lastAn?window.lastAn.id:null,request_id:pendingJournalRequestId};
  btn.disabled=true;btn.textContent="Menyimpan...";
  try{
   const d=await req("/api/journal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   pendingJournalRequestId=null;
   el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);
-  el("pnl").value="";el("tradeNote").value="";
+  el("pnl").value="";el("tradeNote").value="";window.lastAn=null;el("setup").value="";
   try{await refresh()}catch(e){el("journalMsg").textContent="Trade tersimpan, tetapi refresh gagal: "+e.message}
  }catch(e){el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, coba lagi; sistem mencegah duplikat."}
  finally{btn.disabled=false;btn.textContent="Simpan ke jurnal"}
@@ -316,8 +323,22 @@ async function deleteTrade(id){
  catch(e){el("journalMsg").textContent="Gagal menghapus: "+e.message}
 }
 
+function drawCurve(cv){
+ const box=el("curve"),p=(cv&&cv.points)||[];
+ if(p.length<2){box.innerHTML='<div class="muted" style="margin-top:8px">Grafik muncul setelah ada trade atau deposit pertama.</div>';return}
+ const W=320,H=130,P=6,v=p.map(x=>x.balance),lo=Math.min(...v),hi=Math.max(...v),sp=(hi-lo)||1;
+ const X=i=>P+i*(W-2*P)/(p.length-1),Y=b=>H-P-(b-lo)/sp*(H-2*P);
+ const line=p.map((x,i)=>X(i).toFixed(1)+","+Y(x.balance).toFixed(1)).join(" ");
+ const up=p[p.length-1].balance>=p[0].balance;
+ box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Grafik equity"><polyline points="${line}" fill="none" stroke="${up?"var(--buy)":"var(--sell)"}" stroke-width="2" stroke-linejoin="round"/></svg><div class="lv2"><div><span>Terendah</span><b>${fmt(lo)}</b></div><div><span>Tertinggi</span><b>${fmt(hi)}</b></div><div><span>Max drawdown</span><b>${fmt(cv.max_drawdown_money)} (${cv.max_drawdown_pct}%)</b></div></div>`;
+}
+
+function drawSetups(st){
+ el("setups").innerHTML=(st||[]).map(x=>`<div class="h"><div class="t"><b>${esc(x.setup)}</b><span class="${x.net>=0?"BUY":"SELL"}">${fmt(x.net)}</span></div><div class="r" style="-webkit-line-clamp:1">${x.trades} trade · win ${x.win_rate}% · rata-rata ${fmt(x.avg_pnl)}</div></div>`).join("")||"Belum ada trade.";
+}
+
 async function refresh(){
- const [s,a,t,c]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal"),req("/api/cashflow")]);
+ const [s,a,t,c,cv,st]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal"),req("/api/cashflow"),req("/api/equity-curve"),req("/api/stats/setups")]);
  if(s.risk){el("riskN").max=s.risk.max;el("risk").max=s.risk.max}
  el("balance").textContent=fmt(s.equity.balance);
  el("net").textContent=fmt(s.equity.net_pnl);
@@ -331,6 +352,7 @@ async function refresh(){
   const dep=x.flow_type==="DEPOSIT";
   return `<div class="h"><div class="t"><div><b class="${dep?"BUY":"SELL"}">${dep?"Deposit +":"Withdraw −"}${fmt(x.amount)}</b><br><span class="muted">#${Number(x.id)} · ${esc(dt(x.created_at))}</span></div><button class="del" onclick="deleteCashflow(${Number(x.id)})">Hapus</button></div>${x.note?`<div class="r">${esc(x.note)}</div>`:""}</div>`;
  }).join("")||"Belum ada transaksi.";
+ drawCurve(cv);drawSetups(st);
 }
 
 if(password){el("pw").value=password;login()}
