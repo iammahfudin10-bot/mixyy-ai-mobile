@@ -3,207 +3,171 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090d16">
+<meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="48x48" href="/static/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <title>MIXYY AI</title>
 <style>
-:root{color-scheme:dark;--bg:#090d16;--panel:#121b2b;--line:#29364c;--muted:#9baac0;--text:#f1f5ff;--blue:#79aaff;--green:#42d6a0;--amber:#ffc078;--red:#ff7788}
+:root{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2b303b;--text:#eceff4;--muted:#8f98a8;--gold:#d8b45c;--buy:#4cc2a3;--sell:#ef7b62;--serif:ui-serif,Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:760px;margin:auto;padding:16px 14px 40px}
-.head{display:flex;justify-content:space-between;align-items:center;margin:8px 0 18px}
-h1{font-size:23px;letter-spacing:2px;margin:0}
-.sub,.muted{color:var(--muted);font-size:12px}
-.pill{border:1px solid #315c51;color:var(--green);border-radius:99px;padding:6px 10px;font-size:11px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:15px;margin:12px 0}
-h2{font-size:16px;margin:0 0 12px}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.metric{background:#0c1422;border-radius:12px;padding:12px}
-.metric b{display:block;font-size:20px;margin-top:5px}
-label{display:block;font-size:12px;color:var(--muted);margin:9px 0 5px}
-input,select,textarea{width:100%;border:1px solid var(--line);background:#0a1220;color:var(--text);padding:12px;border-radius:10px;font:inherit}
-input[type=file]{padding:10px}
-textarea{min-height:68px}
-button{border:0;border-radius:11px;background:var(--blue);color:#07101b;font-weight:800;padding:13px 15px;width:100%;font-size:14px;cursor:pointer}
-button.secondary{background:#24334b;color:var(--text);border:1px solid var(--line)}
-button:disabled{opacity:.55;cursor:wait}
-button.delete{width:auto;background:#3a202b;color:#ffb0bb;border:1px solid #75404d;padding:7px 10px;font-size:11px}
-button.toggle{background:#24334b;color:var(--text);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;text-align:left}
-.row{display:flex;gap:8px}
-.row>*{flex:1;min-width:0}
-.result{background:#0a1422;border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:12px}
-.decision{font-size:24px;font-weight:900}
-.BUY{color:var(--green)}
-.SELL{color:var(--amber)}
-.SKIP{color:var(--muted)}
-table{width:100%;font-size:12px;border-collapse:collapse;margin-top:8px}
-td{padding:7px 4px;border-bottom:1px solid #263449}
-.note{font-size:11px;line-height:1.55;color:var(--muted)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--sans);padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+main{max-width:1080px;margin:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 24px}
 .hidden{display:none!important}
-.history{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
-.trade-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.trade-info{min-width:0}
-.scroll-history{max-height:230px;overflow-y:auto;overscroll-behavior:contain;padding-right:5px}
-.scroll-history::-webkit-scrollbar{width:5px}
-.scroll-history::-webkit-scrollbar-thumb{background:#35455e;border-radius:10px}
-.section-gap{margin-top:16px}
-@media(max-width:420px){
- main{padding:12px 10px}
- .metrics{grid-template-columns:1fr 1fr}
- .metric:last-child{grid-column:span 2}
- .metric b{font-size:18px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.brand{font:700 24px var(--serif);letter-spacing:.5px}.brand i{color:var(--gold);font-style:normal;margin-left:5px}
+.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 4px}
+.sub,.muted,.note{color:var(--muted);font-size:13px}
+.note{line-height:1.55}
+.stats{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.st span{font-size:12px;color:var(--muted)}
+.st b{display:block;font:700 22px var(--serif);margin-top:2px}
+.st:first-child b{font-size:28px;color:var(--gold)}
+label.l{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:16px var(--sans)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+textarea{min-height:64px;resize:vertical}
+button{font:600 15px var(--sans);border:0;border-radius:10px;padding:13px;width:100%;background:var(--gold);color:#1a1405;cursor:pointer;margin-top:12px}
+button.sec{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+button:disabled{opacity:.55;cursor:wait}
+button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transparent;color:var(--sell);border:1px solid #5a3a35}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.ups{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.up{display:block;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--bg);min-width:0}
+.up b{font-size:14px}.up span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up.has{border-style:solid;border-color:var(--gold)}.up.has span{color:var(--text)}
+.risk{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.risk .row{align-items:center}.risk input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold)}
+.risk input[type=number]{max-width:92px;flex:none}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.res{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);border-left:4px solid var(--muted)}
+.res.BUY{border-left-color:var(--buy)}.res.SELL{border-left-color:var(--sell)}
+.rh{display:flex;justify-content:space-between;align-items:flex-end}
+.dec{font:700 34px/1 var(--serif)}.BUY{color:var(--buy)}.SELL{color:var(--sell)}.SKIP{color:var(--muted)}
+.q{font-size:12px;color:var(--muted);text-align:right}
+.why{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:var(--panel2);font-size:13px}
+.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.lv div{background:var(--panel);border-radius:8px;padding:8px}
+.lv span{display:block;font-size:11px;color:var(--muted)}.lv b{font-size:15px;word-break:break-all}
+.lv2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.lv2 div{background:var(--panel);border-radius:8px;padding:8px}.lv2 span{display:block;font-size:11px;color:var(--muted)}
+.smc{list-style:none;margin:14px 0 4px;padding:0 0 0 4px;border-left:2px solid var(--line)}
+.smc li{display:flex;gap:10px;margin:0 0 10px -15px;align-items:flex-start}
+.smc li>span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--panel2);border:2px solid var(--bg)}
+.smc li.ok>span{background:var(--buy);color:#06251c}.smc li.no>span{background:#3a2724;color:var(--sell)}
+.smc b{font-size:14px}.smc em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+details{margin-top:8px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
+details p{font-size:13px;margin:8px 0}details ul{margin:6px 0;padding-left:18px;font-size:13px}
+.h{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.h:last-child{border:0}.h .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.h .r{color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
+.sc{max-height:260px;overflow-y:auto;overscroll-behavior:contain}
+.colL,.colR{display:contents}
+.pg{display:none}
+body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .pg[data-t=k]{display:block}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+.nav button{margin:0;background:none;color:var(--muted);border-radius:10px;padding:10px 4px;font-size:13px}
+.nav button.on{color:var(--gold);background:var(--panel2)}
+@media(min-width:900px){
+ body{padding-bottom:0}.nav{display:none}
+ .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+ .colL,.colR{display:block}.pg{display:block!important}
 }
+@media(max-width:420px){.stats{grid-template-columns:1fr 1fr}.st:first-child{grid-column:span 2}.lv{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
-
-<body>
+<body data-tab="a">
 <main>
-<header class="head">
- <div>
-  <h1>MIXYY <span style="color:var(--blue)">AI</span></h1>
-  <div class="sub">SCREENSHOT TRADING ASSISTANT</div>
- </div>
- <span class="pill">MANUAL MODE</span>
-</header>
+<header class="top"><div class="brand">MIXYY<i>AI</i></div><span class="tag">Mode manual</span></header>
 
 <section id="login" class="card">
- <h2>Masuk Dashboard</h2>
- <label>Password dashboard</label>
+ <h2>Masuk dashboard</h2>
+ <label class="l" for="pw">Password dashboard</label>
  <input id="pw" type="password" placeholder="Password yang dibuat saat deploy">
- <button onclick="login()">MASUK</button>
- <div id="loginMsg" class="muted" style="margin-top:8px">API key OpenRouter tidak dimasukkan di sini.</div>
+ <button onclick="login()">Masuk</button>
+ <div id="loginMsg" class="hint">API key OpenRouter tidak dimasukkan di sini.</div>
 </section>
 
 <div id="app" class="hidden">
+ <section class="stats">
+  <div class="st"><span>Balance / equity</span><b id="balance">$—</b></div>
+  <div class="st"><span>Net P/L</span><b id="net">$—</b></div>
+  <div class="st"><span>Win rate</span><b id="win">—</b></div>
+ </section>
 
-<!-- STATISTIK -->
-<section class="metrics">
- <div class="metric"><span class="muted">BALANCE / EQUITY</span><b id="balance">$—</b></div>
- <div class="metric"><span class="muted">NET P/L</span><b id="net">$—</b></div>
- <div class="metric"><span class="muted">WIN RATE</span><b id="win">—</b></div>
-</section>
-
-<!-- ANALISIS LANGSUNG DI BAWAH STATISTIK -->
-<section class="card">
- <h2>Analisis Screenshot</h2>
- <div class="note">Upload screenshot MT5. Idealnya H4, H1, M15, dan M5. Pastikan simbol, timeframe, dan skala harga terlihat.</div>
-
- <label>Screenshot H4 (opsional)</label>
- <input id="h4" type="file" accept="image/png,image/jpeg,image/webp">
-
- <label>Screenshot H1 (opsional)</label>
- <input id="h1" type="file" accept="image/png,image/jpeg,image/webp">
-
- <label>Screenshot M15 (opsional)</label>
- <input id="m15" type="file" accept="image/png,image/jpeg,image/webp">
-
- <label>Screenshot M5 (disarankan)</label>
- <input id="m5" type="file" accept="image/png,image/jpeg,image/webp">
-
- <label>Catatan untuk AI (opsional)</label>
- <textarea id="note" placeholder="Contoh: fokus scalping, harga sekarang..., area yang ingin diperiksa..."></textarea>
-
- <button id="analyze" onclick="analyze()">ANALISIS DENGAN OPENROUTER</button>
- <div class="muted" id="analyzeMsg" style="margin-top:9px"></div>
- <div id="result"></div>
-</section>
-
-<!-- DEPOSIT / WITHDRAW COLLAPSIBLE -->
-<section class="card">
- <button class="toggle" id="cashflowToggle" onclick="toggleCashflow()" aria-expanded="false">
-  <span>DEPOSIT / WITHDRAW</span>
-  <span id="cashflowArrow">＋</span>
- </button>
-
- <div id="cashflowPanel" class="hidden">
-  <div class="note" style="margin-top:12px">Catat perpindahan dana akun secara terpisah dari hasil trading. Deposit menambah balance, withdraw mengurangi balance.</div>
-
-  <div class="row">
-   <div>
-    <label>Jenis transaksi</label>
-    <select id="flowType">
-     <option value="DEPOSIT">DEPOSIT</option>
-     <option value="WITHDRAW">WITHDRAW</option>
-    </select>
+ <div class="grid">
+ <div class="colL">
+  <section class="pg card" data-t="a">
+   <h2>Analisis SMC</h2>
+   <div class="sub">Upload screenshot MT5 XAUUSD. Simbol, timeframe, dan skala harga harus terlihat jelas.</div>
+   <div class="ups">
+    <label class="up"><input type="file" id="h4" accept="image/png,image/jpeg,image/webp" hidden><b>H4</b><span id="n_h4">Bias besar</span></label>
+    <label class="up"><input type="file" id="h1" accept="image/png,image/jpeg,image/webp" hidden><b>H1</b><span id="n_h1">Area POI</span></label>
+    <label class="up"><input type="file" id="m15" accept="image/png,image/jpeg,image/webp" hidden><b>M15</b><span id="n_m15">Sweep + CHoCH</span></label>
+    <label class="up"><input type="file" id="m5" accept="image/png,image/jpeg,image/webp" hidden><b>M5</b><span id="n_m5">Sniper entry</span></label>
    </div>
-   <div>
-    <label>Nominal USD</label>
-    <input id="flowAmount" type="number" min="0.01" step="0.01" placeholder="Contoh: 10">
+   <div class="risk">
+    <div class="row"><b style="flex:none">Risk per trade</b><input id="risk" type="range" min="0.5" max="20" step="0.5" value="10" aria-label="Risk persen"><input id="riskN" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" aria-label="Risk persen angka"><span style="flex:none">%</span></div>
+    <div class="hint" id="riskHint"></div>
    </div>
-  </div>
-
-  <label>Catatan (opsional)</label>
-  <input id="flowNote" type="text" maxlength="500" placeholder="Tambah modal / tarik profit">
-
-  <button id="saveCashflowBtn" onclick="saveCashflow()">SIMPAN DEPOSIT / WITHDRAW</button>
-  <div class="muted" id="cashflowMsg" style="margin-top:8px"></div>
-
-  <h2 class="section-gap">Riwayat Deposit / Withdraw</h2>
-  <div id="cashflows" class="scroll-history muted">Belum ada transaksi.</div>
- </div>
-</section>
-
-<!-- JURNAL -->
-<section class="card">
- <h2>Catat Hasil Trade</h2>
-
- <div class="row">
-  <div>
-   <label>Arah</label>
-   <select id="side"><option>BUY</option><option>SELL</option></select>
-  </div>
-  <div>
-   <label>Lot</label>
-   <input id="lot" type="number" step="0.01">
-  </div>
+   <label class="l" for="note">Catatan untuk AI (opsional)</label>
+   <textarea id="note" placeholder="Contoh: harga sekarang 2650, fokus area H1 di bawah"></textarea>
+   <button id="analyze" onclick="analyze()">Analisis screenshot</button>
+   <div class="hint" id="analyzeMsg"></div>
+   <div id="result"></div>
+  </section>
  </div>
 
- <div class="row">
-  <div><label>Entry</label><input id="entry" type="number" step="0.01"></div>
-  <div><label>SL</label><input id="sl" type="number" step="0.01"></div>
-  <div><label>TP</label><input id="tp" type="number" step="0.01"></div>
+ <div class="colR">
+  <section class="pg card" data-t="j">
+   <h2>Catat hasil trade</h2>
+   <div class="row"><div><label class="l">Arah</label><select id="side"><option>BUY</option><option>SELL</option></select></div><div><label class="l">Lot</label><input id="lot" type="number" step="0.01" inputmode="decimal"></div></div>
+   <div class="row"><div><label class="l">Entry</label><input id="entry" type="number" step="0.01" inputmode="decimal"></div><div><label class="l">SL</label><input id="sl" type="number" step="0.01" inputmode="decimal"></div><div><label class="l">TP</label><input id="tp" type="number" step="0.01" inputmode="decimal"></div></div>
+   <label class="l">Realized P/L USD (profit positif, loss negatif)</label>
+   <input id="pnl" type="number" step="0.01" inputmode="decimal" placeholder="Contoh: -2 atau 3.50">
+   <label class="l">Catatan</label>
+   <textarea id="tradeNote" placeholder="Evaluasi trade"></textarea>
+   <button id="saveTradeBtn" class="sec" onclick="saveTrade()">Simpan ke jurnal</button>
+   <div class="hint" id="journalMsg"></div>
+  </section>
+  <section class="pg card" data-t="j"><h2>Riwayat trade</h2><div id="trades" class="sc muted">Belum ada trade.</div></section>
+  <section class="pg card" data-t="j"><h2>Riwayat analisis</h2><div id="analyses" class="sc muted">Belum ada analisis.</div></section>
+  <section class="pg card" data-t="k">
+   <h2>Deposit / withdraw</h2>
+   <div class="sub">Dicatat terpisah dari hasil trading. Deposit menambah balance, withdraw mengurangi.</div>
+   <div class="row"><div><label class="l">Jenis</label><select id="flowType"><option value="DEPOSIT">Deposit</option><option value="WITHDRAW">Withdraw</option></select></div><div><label class="l">Nominal USD</label><input id="flowAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="10"></div></div>
+   <label class="l">Catatan (opsional)</label>
+   <input id="flowNote" type="text" maxlength="500" placeholder="Tambah modal / tarik profit">
+   <button id="saveCashflowBtn" onclick="saveCashflow()">Simpan transaksi</button>
+   <div class="hint" id="cashflowMsg"></div>
+  </section>
+  <section class="pg card" data-t="k"><h2>Riwayat deposit / withdraw</h2><div id="cashflows" class="sc muted">Belum ada transaksi.</div></section>
+ </div>
  </div>
 
- <label>Realized P/L USD (profit positif, loss negatif)</label>
- <input id="pnl" type="number" step="0.01" placeholder="Contoh: -2 atau 3.50">
+ <p class="note">Dashboard tidak membaca akun Exness secara langsung. Balance dihitung dari modal awal + deposit − withdraw + P/L realized yang kamu catat. Floating P/L, spread, komisi, dan swap tidak ikut. Analisis AI bukan jaminan profit dan bukan perintah untuk entry.</p>
 
- <label>Catatan</label>
- <textarea id="tradeNote" placeholder="Evaluasi trade..."></textarea>
-
- <button id="saveTradeBtn" class="secondary" onclick="saveTrade()">SIMPAN KE JURNAL</button>
- <div class="muted" id="journalMsg" style="margin-top:8px"></div>
-</section>
-
-<!-- RIWAYAT ANALISIS DENGAN SCROLL -->
-<section class="card">
- <h2>Riwayat Analisis</h2>
- <div id="analyses" class="scroll-history muted">Belum ada analisis.</div>
-</section>
-
-<!-- RIWAYAT TRADE DENGAN SCROLL -->
-<section class="card">
- <h2>Riwayat Trade</h2>
- <div id="trades" class="scroll-history muted">Belum ada trade.</div>
-</section>
-
-<p class="note">
- Catatan: dashboard tidak membaca akun Exness secara langsung.
- Balance/equity dihitung dari modal awal + deposit - withdraw + P/L realized.
- Floating P/L, spread, komisi, dan swap belum terbaca otomatis.
- AI hanya memberi analisis, bukan jaminan profit atau instruksi untuk wajib entry.
-</p>
-
+ <nav class="nav">
+  <button data-go="a" class="on">Analisis</button>
+  <button data-go="j">Jurnal</button>
+  <button data-go="k">Akun</button>
+ </nav>
 </div>
 </main>
 
 <script>
 let password=localStorage.getItem("mixyy_mobile_pw")||"";
-let pendingJournalRequestId=null;
-let pendingCashflowRequestId=null;
-
+let pendingJournalRequestId=null,pendingCashflowRequestId=null;
 const el=id=>document.getElementById(id);
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=v=>"$"+Number(v||0).toFixed(2);
+const dt=x=>{try{return new Date(x).toLocaleString("id-ID",{dateStyle:"short",timeStyle:"short"})}catch{return x}};
+const num=id=>el(id).value===""?null:Number(el(id).value);
+const makeRequestId=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("mixyy-"+Date.now()+"-"+Math.random().toString(16).slice(2));
 
 async function req(url,opt={}){
  opt.headers={...(opt.headers||{}),"X-App-Password":password};
@@ -213,21 +177,31 @@ async function req(url,opt={}){
  return d;
 }
 
-function fmt(v){return "$"+Number(v||0).toFixed(2)}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{
+ document.body.dataset.tab=b.dataset.go;
+ document.querySelectorAll("[data-go]").forEach(x=>x.classList.toggle("on",x===b));
+ window.scrollTo(0,0);
+});
 
-function makeRequestId(){
- return (window.crypto&&crypto.randomUUID)
-  ?crypto.randomUUID()
-  :("mixyy-"+Date.now()+"-"+Math.random().toString(16).slice(2));
-}
+["h4","h1","m15","m5"].forEach(id=>{
+ const inp=el(id),def=el("n_"+id).textContent;
+ inp.onchange=()=>{
+  const f=inp.files[0];
+  el("n_"+id).textContent=f?f.name:def;
+  inp.parentElement.classList.toggle("has",!!f);
+ };
+});
 
-function toggleCashflow(){
- const panel=el("cashflowPanel");
- const opening=panel.classList.contains("hidden");
- panel.classList.toggle("hidden");
- el("cashflowArrow").textContent=opening?"−":"＋";
- el("cashflowToggle").setAttribute("aria-expanded",String(opening));
+function setRisk(v){
+ v=Math.min(Number(el("riskN").max)||20,Math.max(.1,Number(v)||10));
+ el("risk").value=v;el("riskN").value=v;
+ localStorage.setItem("mixyy_risk",v);
+ const l=(1-Math.pow(1-v/100,3))*100;
+ el("riskHint").textContent="3 loss beruntun ≈ −"+l.toFixed(0)+"% akun"+(v>5?". Risiko tinggi: lot minimum bisa membuat setup ditolak.":".");
 }
+el("risk").oninput=()=>setRisk(el("risk").value);
+el("riskN").onchange=()=>setRisk(el("riskN").value);
+setRisk(localStorage.getItem("mixyy_risk")||10);
 
 async function login(){
  password=el("pw").value;
@@ -236,264 +210,130 @@ async function login(){
   localStorage.setItem("mixyy_mobile_pw",password);
   el("login").classList.add("hidden");
   el("app").classList.remove("hidden");
- }catch(e){
-  el("loginMsg").textContent=e.message;
- }
+ }catch(e){el("loginMsg").textContent=e.message}
 }
 
-function esc(x){
- return String(x??"").replace(/[&<>"']/g,c=>({
-  "&":"&amp;",
-  "<":"&lt;",
-  ">":"&gt;",
-  '"':"&quot;",
-  "'":"&#39;"
- }[c]));
+function chk(ok,label,val){
+ return `<li class="${ok?"ok":"no"}"><span>${ok?"✓":"✕"}</span><div><b>${label}</b>${val?`<em>${esc(val)}</em>`:""}</div></li>`;
 }
 
 function drawResult(r){
- let conf=(r.confirmations||[])
-  .map(x=>"<li>"+esc(x)+"</li>").join("");
-
- return `<div class="result">
-  <div class="decision ${esc(r.decision)}">${esc(r.decision)}</div>
-  <p>${esc(r.reason||"")}</p>
-  <table>
-   <tr><td>Entry</td><td>${r.entry??"—"}</td><td>SL</td><td>${r.sl??"—"}</td></tr>
-   <tr><td>TP</td><td>${r.tp??"—"}</td><td>RR</td><td>${r.rr??"—"}</td></tr>
-   <tr><td>Risk AI</td><td>${r.risk_pct??"—"}%</td><td>Lot</td><td>${r.lot??0}</td></tr>
-   <tr><td>Risk aktual</td><td colspan="3">${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</td></tr>
-  </table>
-  <p class="muted">Kualitas: ${esc(r.setup_quality||"—")} · Confidence: ${r.confidence??"—"}/100</p>
-  <ul>${conf}</ul>
-  <p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||r.risk_guard_reason||"—")}</p>
+ const bias=r.bias_h4||"tidak jelas";
+ const poi=r.poi_type?r.poi_type+((r.poi_low!=null&&r.poi_high!=null)?" · "+r.poi_low+"–"+r.poi_high:""):"Belum ada POI valid";
+ const conf=(r.confirmations||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+ const skip=r.decision==="SKIP";
+ const why=r.risk_guard_reason||(skip?r.caution:"");
+ return `<div class="res ${esc(r.decision)}">
+  <div class="rh"><div class="dec ${esc(r.decision)}">${esc(r.decision)}</div><div class="q">${esc(r.setup_quality||"")}<br>Confidence ${r.confidence??"—"}/100</div></div>
+  ${why?`<p class="why">${esc(why)}</p>`:""}
+  <div class="lv"><div><span>Entry</span><b>${r.entry??"—"}</b></div><div><span>SL</span><b>${r.sl??"—"}</b></div><div><span>TP</span><b>${r.tp??"—"}</b></div><div><span>RR</span><b>${r.rr??"—"}</b></div></div>
+  <div class="lv2"><div><span>Lot</span><b>${r.lot??0}</b></div><div><span>Risk dipilih</span><b>${r.risk_pct??"—"}%</b></div><div><span>Risk aktual</span><b>${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</b></div></div>
+  <ul class="smc">
+   ${chk(["bullish","bearish"].includes(bias),"Bias H4",bias)}
+   ${chk(!!r.poi_type,"POI di H1",poi)}
+   ${chk(!!r.liquidity_sweep,"Liquidity sweep")}
+   ${chk(!!r.choch_m15,"CHoCH / MSS di M15")}
+   ${chk(!!r.ote_entry,"Entry di zona OTE (M5)",r.tp_target?"Target: "+r.tp_target:"")}
+  </ul>
+  <details><summary>Alasan dan catatan</summary>
+   <p>${esc(r.reason||"—")}</p><ul>${conf}</ul>
+   <p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||"—")}</p>
+  </details>
  </div>`;
 }
 
 async function analyze(){
- let ids=[["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]];
- let fd=new FormData(),count=0;
-
- ids.forEach(([id,label])=>{
-  let f=el(id).files[0];
-  if(f){
-   fd.append("files",f);
-   fd.append("labels",label);
-   count++;
-  }
+ const fd=new FormData();let count=0;
+ [["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]].forEach(([id,label])=>{
+  const f=el(id).files[0];
+  if(f){fd.append("files",f);fd.append("labels",label);count++}
  });
-
- if(!count){
-  el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";
-  return;
- }
-
+ if(!count){el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";return}
  fd.append("note",el("note").value);
+ fd.append("risk_pct",el("riskN").value||el("risk").value);
  el("analyze").disabled=true;
- el("analyzeMsg").textContent="Mengirim screenshot dan equity akun ke OpenRouter...";
-
+ el("analyzeMsg").textContent="Mengirim screenshot dan data akun ke AI. Biasanya 10–40 detik.";
  try{
-  let d=await req("/api/analyze",{method:"POST",body:fd});
-
+  const d=await req("/api/analyze",{method:"POST",body:fd});
   el("result").innerHTML=drawResult(d.result);
-  el("analyzeMsg").textContent="Analisis selesai. Konteks equity terbaru sudah dikirim ke AI.";
-
-  if(d.result.entry!=null)el("entry").value=d.result.entry;
-  if(d.result.sl!=null)el("sl").value=d.result.sl;
-  if(d.result.tp!=null)el("tp").value=d.result.tp;
-  if(d.result.lot)el("lot").value=d.result.lot;
-
-  el("side").value=d.result.decision==="SELL"?"SELL":"BUY";
-
+  el("analyzeMsg").textContent="Analisis selesai.";
+  const r=d.result;
+  if(r.entry!=null)el("entry").value=r.entry;
+  if(r.sl!=null)el("sl").value=r.sl;
+  if(r.tp!=null)el("tp").value=r.tp;
+  if(r.lot)el("lot").value=r.lot;
+  el("side").value=r.decision==="SELL"?"SELL":"BUY";
   await refresh();
- }catch(e){
-  el("analyzeMsg").textContent=e.message;
- }finally{
-  el("analyze").disabled=false;
- }
-}
-
-function num(id){
- return el(id).value===""?null:Number(el(id).value);
+ }catch(e){el("analyzeMsg").textContent=e.message}
+ finally{el("analyze").disabled=false}
 }
 
 async function saveTrade(){
- const btn=el("saveTradeBtn");
- if(btn.disabled)return;
-
- const pnlText=el("pnl").value;
-
- if(pnlText.trim()===""||!Number.isFinite(Number(pnlText))){
-  el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";
-  return;
- }
-
+ const btn=el("saveTradeBtn");if(btn.disabled)return;
+ const t=el("pnl").value;
+ if(t.trim()===""||!Number.isFinite(Number(t))){el("journalMsg").textContent="Isi Realized P/L dengan angka yang valid.";return}
  if(!pendingJournalRequestId)pendingJournalRequestId=makeRequestId();
-
- const payload={
-  side:el("side").value,
-  entry:num("entry"),
-  sl:num("sl"),
-  tp:num("tp"),
-  lot:num("lot"),
-  pnl:Number(pnlText),
-  note:el("tradeNote").value,
-  request_id:pendingJournalRequestId
- };
-
- btn.disabled=true;
- btn.textContent="MENYIMPAN...";
- el("journalMsg").textContent="Sedang menyimpan jurnal...";
-
+ const payload={side:el("side").value,entry:num("entry"),sl:num("sl"),tp:num("tp"),lot:num("lot"),pnl:Number(t),note:el("tradeNote").value,request_id:pendingJournalRequestId};
+ btn.disabled=true;btn.textContent="Menyimpan...";
  try{
-  let d=await req("/api/journal",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify(payload)
-  });
-
+  const d=await req("/api/journal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   pendingJournalRequestId=null;
   el("journalMsg").textContent="Tersimpan. Balance baru: "+fmt(d.equity.balance);
-  el("pnl").value="";
-  el("tradeNote").value="";
-
-  try{await refresh()}
-  catch(e){el("journalMsg").textContent="Trade tersimpan, tetapi refresh gagal: "+e.message}
- }catch(e){
-  el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem mencegah duplikat.";
- }finally{
-  btn.disabled=false;
-  btn.textContent="SIMPAN KE JURNAL";
- }
+  el("pnl").value="";el("tradeNote").value="";
+  try{await refresh()}catch(e){el("journalMsg").textContent="Trade tersimpan, tetapi refresh gagal: "+e.message}
+ }catch(e){el("journalMsg").textContent=e.message+" Jika belum yakin tersimpan, coba lagi; sistem mencegah duplikat."}
+ finally{btn.disabled=false;btn.textContent="Simpan ke jurnal"}
 }
 
 async function saveCashflow(){
- const btn=el("saveCashflowBtn");
- if(btn.disabled)return;
-
- const amountText=el("flowAmount").value;
- const amount=Number(amountText);
-
- if(amountText.trim()===""||!Number.isFinite(amount)||amount<=0){
-  el("cashflowMsg").textContent="Masukkan nominal lebih besar dari 0.";
-  return;
- }
-
+ const btn=el("saveCashflowBtn");if(btn.disabled)return;
+ const t=el("flowAmount").value,amount=Number(t);
+ if(t.trim()===""||!Number.isFinite(amount)||amount<=0){el("cashflowMsg").textContent="Masukkan nominal lebih besar dari 0.";return}
  if(!pendingCashflowRequestId)pendingCashflowRequestId=makeRequestId();
-
- const payload={
-  flow_type:el("flowType").value,
-  amount,
-  note:el("flowNote").value,
-  request_id:pendingCashflowRequestId
- };
-
- btn.disabled=true;
- btn.textContent="MENYIMPAN...";
- el("cashflowMsg").textContent="Menyimpan transaksi...";
-
+ const payload={flow_type:el("flowType").value,amount,note:el("flowNote").value,request_id:pendingCashflowRequestId};
+ btn.disabled=true;btn.textContent="Menyimpan...";
  try{
-  const d=await req("/api/cashflow",{
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify(payload)
-  });
-
+  const d=await req("/api/cashflow",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   pendingCashflowRequestId=null;
-  el("flowAmount").value="";
-  el("flowNote").value="";
+  el("flowAmount").value="";el("flowNote").value="";
   el("cashflowMsg").textContent="Transaksi tersimpan. Balance baru: "+fmt(d.equity.balance);
-
-  try{await refresh()}
-  catch(e){el("cashflowMsg").textContent="Transaksi tersimpan, tetapi refresh gagal: "+e.message}
- }catch(e){
-  el("cashflowMsg").textContent=e.message+" Jika belum yakin tersimpan, tekan coba lagi; sistem mencegah duplikat.";
- }finally{
-  btn.disabled=false;
-  btn.textContent="SIMPAN DEPOSIT / WITHDRAW";
- }
+  try{await refresh()}catch(e){el("cashflowMsg").textContent="Transaksi tersimpan, tetapi refresh gagal: "+e.message}
+ }catch(e){el("cashflowMsg").textContent=e.message+" Jika belum yakin tersimpan, coba lagi; sistem mencegah duplikat."}
+ finally{btn.disabled=false;btn.textContent="Simpan transaksi"}
 }
 
 async function deleteCashflow(id){
  if(!Number.isSafeInteger(id)||id<1)return;
- if(!confirm("Hapus transaksi deposit/withdraw ini? Balance akan dihitung ulang."))return;
-
- try{
-  await req("/api/cashflow/"+id,{method:"DELETE"});
-  el("cashflowMsg").textContent="Transaksi #"+id+" berhasil dihapus.";
-  await refresh();
- }catch(e){
-  el("cashflowMsg").textContent="Gagal menghapus: "+e.message;
- }
+ if(!confirm("Hapus transaksi ini? Balance akan dihitung ulang."))return;
+ try{await req("/api/cashflow/"+id,{method:"DELETE"});el("cashflowMsg").textContent="Transaksi #"+id+" dihapus.";await refresh()}
+ catch(e){el("cashflowMsg").textContent="Gagal menghapus: "+e.message}
 }
 
 async function deleteTrade(id){
  if(!Number.isSafeInteger(id)||id<1)return;
  if(!confirm("Hapus jurnal trade ini? Statistik akan dihitung ulang."))return;
-
- try{
-  await req("/api/journal/"+id,{method:"DELETE"});
-  el("journalMsg").textContent="Jurnal #"+id+" berhasil dihapus.";
-  await refresh();
- }catch(e){
-  el("journalMsg").textContent="Gagal menghapus: "+e.message;
- }
+ try{await req("/api/journal/"+id,{method:"DELETE"});el("journalMsg").textContent="Jurnal #"+id+" dihapus.";await refresh()}
+ catch(e){el("journalMsg").textContent="Gagal menghapus: "+e.message}
 }
 
 async function refresh(){
- let [s,a,t,c]=await Promise.all([
-  req("/api/status"),
-  req("/api/analyses"),
-  req("/api/journal"),
-  req("/api/cashflow")
- ]);
-
+ const [s,a,t,c]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal"),req("/api/cashflow")]);
+ if(s.risk){el("riskN").max=s.risk.max;el("risk").max=s.risk.max}
  el("balance").textContent=fmt(s.equity.balance);
  el("net").textContent=fmt(s.equity.net_pnl);
  el("win").textContent=s.equity.win_rate+"%";
 
- el("analyses").innerHTML=a.map(x=>
-  `<div class="history">
-   <b class="${esc(x.decision)}">${esc(x.decision)}</b> · ${esc(x.created_at)}
-   <br><span class="muted">${esc(x.result.reason||"")}</span>
-  </div>`
- ).join("")||"Belum ada analisis.";
+ el("analyses").innerHTML=a.map(x=>`<div class="h"><div class="t"><b class="${esc(x.decision)}">${esc(x.decision)}</b><span class="muted">${esc(dt(x.created_at))}</span></div><div class="r">${esc(x.result.reason||"")}</div></div>`).join("")||"Belum ada analisis.";
 
- el("trades").innerHTML=t.map(x=>
-  `<div class="history">
-   <div class="trade-top">
-    <div class="trade-info">
-     <b>${esc(x.side)} · ${fmt(x.pnl)}</b><br>
-     <span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span>
-    </div>
-    <button class="delete" onclick="deleteTrade(${Number(x.id)})">HAPUS</button>
-   </div>
-   ${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}
-  </div>`
- ).join("")||"Belum ada trade.";
+ el("trades").innerHTML=t.map(x=>`<div class="h"><div class="t"><div><b class="${x.pnl>=0?"BUY":"SELL"}">${esc(x.side)} ${fmt(x.pnl)}</b><br><span class="muted">#${Number(x.id)} · ${esc(dt(x.created_at))}</span></div><button class="del" onclick="deleteTrade(${Number(x.id)})">Hapus</button></div>${x.note?`<div class="r">${esc(x.note)}</div>`:""}</div>`).join("")||"Belum ada trade.";
 
  el("cashflows").innerHTML=c.map(x=>{
-  const isDeposit=x.flow_type==="DEPOSIT";
-
-  return `<div class="history">
-   <div class="trade-top">
-    <div class="trade-info">
-     <b style="color:${isDeposit?"var(--green)":"var(--amber)"}">
-      ${isDeposit?"DEPOSIT +":"WITHDRAW −"} ${fmt(x.amount)}
-     </b><br>
-     <span class="muted">ID #${Number(x.id)} · ${esc(x.created_at)}</span>
-    </div>
-    <button class="delete" onclick="deleteCashflow(${Number(x.id)})">HAPUS</button>
-   </div>
-   ${x.note?`<div class="muted" style="margin-top:5px">${esc(x.note)}</div>`:""}
-  </div>`;
- }).join("")||"Belum ada transaksi deposit/withdraw.";
+  const dep=x.flow_type==="DEPOSIT";
+  return `<div class="h"><div class="t"><div><b class="${dep?"BUY":"SELL"}">${dep?"Deposit +":"Withdraw −"}${fmt(x.amount)}</b><br><span class="muted">#${Number(x.id)} · ${esc(dt(x.created_at))}</span></div><button class="del" onclick="deleteCashflow(${Number(x.id)})">Hapus</button></div>${x.note?`<div class="r">${esc(x.note)}</div>`:""}</div>`;
+ }).join("")||"Belum ada transaksi.";
 }
 
-if(password){
- el("pw").value=password;
- login();
-}
+if(password){el("pw").value=password;login()}
 </script>
 </body>
 </html>
