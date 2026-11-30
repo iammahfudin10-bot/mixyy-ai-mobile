@@ -35,13 +35,14 @@ button.sec{background:var(--panel2);color:var(--text);border:1px solid var(--lin
 button:disabled{opacity:.55;cursor:wait}
 button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transparent;color:var(--sell);border:1px solid #5a3a35}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
-.ups{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.up{display:block;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--bg);min-width:0}
-.up b{font-size:14px}.up span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.up.has{border-style:solid;border-color:var(--gold)}.up.has span{color:var(--text)}
-.risk{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-.risk .row{align-items:center}.risk input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold)}
-.risk input[type=number]{max-width:92px;flex:none}
+.chips{display:grid;gap:8px;margin-top:2px}
+.chips.c4{grid-template-columns:repeat(4,1fr)}.chips.c2{grid-template-columns:1fr 1fr}
+.chip{margin:0;padding:12px 6px;background:var(--bg);color:var(--muted);border:1px solid var(--line);font-size:14px}
+.chip.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+.drop{display:block;margin-top:14px;border:1px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;cursor:pointer;background:var(--bg)}
+.drop.over,.drop.has{border-color:var(--gold)}
+.drop b{display:block;font-size:15px}.drop span{display:block;font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}
+.drop u{color:var(--gold)}
 .hint{font-size:12px;color:var(--muted);margin-top:6px}
 .res{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);border-left:4px solid var(--muted)}
 .res.BUY{border-left-color:var(--buy)}.res.SELL{border-left-color:var(--sell)}
@@ -49,6 +50,7 @@ button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transp
 .dec{font:700 34px/1 var(--serif)}.BUY{color:var(--buy)}.SELL{color:var(--sell)}.SKIP{color:var(--muted)}
 .q{font-size:12px;color:var(--muted);text-align:right}
 .why{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:var(--panel2);font-size:13px}
+.why.warn{border-left:3px solid var(--gold)}
 .lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .lv div{background:var(--panel);border-radius:8px;padding:8px}
 .lv span{display:block;font-size:11px;color:var(--muted)}.lv b{font-size:15px;word-break:break-all}
@@ -59,8 +61,10 @@ button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transp
 .smc li>span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--panel2);border:2px solid var(--bg)}
 .smc li.ok>span{background:var(--buy);color:#06251c}.smc li.no>span{background:#3a2724;color:var(--sell)}
 .smc b{font-size:14px}.smc em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.msg{white-space:pre-wrap;font:13px/1.55 var(--sans);background:var(--panel2);border-radius:10px;padding:12px;margin:10px 0 0;word-break:break-word}
 details{margin-top:8px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
 details p{font-size:13px;margin:8px 0}details ul{margin:6px 0;padding-left:18px;font-size:13px}
+.guide ol{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}.guide li{margin-bottom:6px}.guide b{color:var(--text)}
 .h{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .h:last-child{border:0}.h .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .h .r{color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
@@ -103,21 +107,41 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
  <div class="grid">
  <div class="colL">
   <section class="pg card" data-t="a">
-   <h2>Analisis SMC</h2>
-   <div class="sub">Upload screenshot MT5 XAUUSD. Simbol, timeframe, dan skala harga harus terlihat jelas.</div>
-   <div class="ups">
-    <label class="up"><input type="file" id="h4" accept="image/png,image/jpeg,image/webp" hidden><b>H4</b><span id="n_h4">Bias besar</span></label>
-    <label class="up"><input type="file" id="h1" accept="image/png,image/jpeg,image/webp" hidden><b>H1</b><span id="n_h1">Area POI</span></label>
-    <label class="up"><input type="file" id="m15" accept="image/png,image/jpeg,image/webp" hidden><b>M15</b><span id="n_m15">Sweep + CHoCH</span></label>
-    <label class="up"><input type="file" id="m5" accept="image/png,image/jpeg,image/webp" hidden><b>M5</b><span id="n_m5">Sniper entry</span></label>
+   <h2>Scan XAUUSD</h2>
+   <div class="sub">Pilih timeframe dan gaya trading, lalu upload screenshot MT5.</div>
+
+   <label class="l">📊 Timeframe chart</label>
+   <div class="chips c4" id="tfChips">
+    <button type="button" class="chip" data-tf="D1">D1</button>
+    <button type="button" class="chip on" data-tf="H4">H4</button>
+    <button type="button" class="chip" data-tf="H1">H1</button>
+    <button type="button" class="chip" data-tf="M15">M15</button>
    </div>
-   <div class="risk">
-    <div class="row"><b style="flex:none">Risk per trade</b><input id="risk" type="range" min="0.5" max="20" step="0.5" value="10" aria-label="Risk persen"><input id="riskN" type="number" min="0.1" max="20" step="0.1" inputmode="decimal" aria-label="Risk persen angka"><span style="flex:none">%</span></div>
-    <div class="hint" id="riskHint"></div>
+
+   <label class="l">🎯 Gaya trading</label>
+   <div class="chips c2" id="styleChips">
+    <button type="button" class="chip" data-style="scalping">⚡ Scalping</button>
+    <button type="button" class="chip on" data-style="swing">📈 Swing</button>
    </div>
+
+   <label class="drop" id="drop">
+    <input type="file" id="shot" accept="image/png,image/jpeg,image/webp" hidden>
+    <b>Drop screenshot chart MT5 di sini</b>
+    <span>atau <u>klik untuk pilih file</u></span>
+    <span id="shotName">PNG, JPG, WEBP (max 8MB)</span>
+   </label>
+
+   <details class="guide"><summary>Siapkan chart dalam 3 langkah</summary>
+    <ol>
+     <li><b>Pilih timeframe.</b> Buka XAUUSD di MT5, samakan dengan pilihan di atas.</li>
+     <li><b>Pakai candle yang sudah close.</b> Arahkan kursor ke candle terakhir yang sudah close, bukan yang masih berjalan.</li>
+     <li><b>Screenshot beserta datanya.</b> Pastikan nama XAUUSD, timeframe, harga, dan angka O H L C terlihat.</li>
+    </ol>
+   </details>
+
    <label class="l" for="note">Catatan untuk AI (opsional)</label>
-   <textarea id="note" placeholder="Contoh: harga sekarang 2650, fokus area H1 di bawah"></textarea>
-   <button id="analyze" onclick="analyze()">Analisis screenshot</button>
+   <textarea id="note" placeholder="Contoh: fokus area di atas harga sekarang"></textarea>
+   <button id="analyze" onclick="analyze()">Scan sekarang</button>
    <div class="hint" id="analyzeMsg"></div>
    <div id="result"></div>
   </section>
@@ -154,10 +178,10 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
  </div>
  </div>
 
- <p class="note">Dashboard tidak membaca akun Exness secara langsung. Balance dihitung dari modal awal + deposit − withdraw + P/L realized yang kamu catat. Floating P/L, spread, komisi, dan swap tidak ikut. Analisis AI bukan jaminan profit dan bukan perintah untuk entry.</p>
+ <p class="note">Dashboard tidak membaca akun Exness secara langsung. Balance dihitung dari modal awal + deposit − withdraw + P/L realized yang kamu catat. Saran lot hanya perkiraan dan tidak memblokir signal. Analisis AI bukan jaminan profit dan bukan perintah untuk entry.</p>
 
  <nav class="nav">
-  <button data-go="a" class="on">Analisis</button>
+  <button data-go="a" class="on">Scan</button>
   <button data-go="j">Jurnal</button>
   <button data-go="k">Akun</button>
  </nav>
@@ -167,6 +191,8 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
 <script>
 let password=localStorage.getItem("mixyy_mobile_pw")||"";
 let pendingJournalRequestId=null,pendingCashflowRequestId=null;
+let tf=localStorage.getItem("mixyy_tf")||"H4",style=localStorage.getItem("mixyy_style")||"swing";
+let shotFile=null;
 const el=id=>document.getElementById(id);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>"$"+Number(v||0).toFixed(2);
@@ -188,25 +214,26 @@ document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{
  window.scrollTo(0,0);
 });
 
-["h4","h1","m15","m5"].forEach(id=>{
- const inp=el(id),def=el("n_"+id).textContent;
- inp.onchange=()=>{
-  const f=inp.files[0];
-  el("n_"+id).textContent=f?f.name:def;
-  inp.parentElement.classList.toggle("has",!!f);
- };
-});
-
-function setRisk(v){
- v=Math.min(Number(el("riskN").max)||20,Math.max(.1,Number(v)||10));
- el("risk").value=v;el("riskN").value=v;
- localStorage.setItem("mixyy_risk",v);
- const l=(1-Math.pow(1-v/100,3))*100;
- el("riskHint").textContent="3 loss beruntun ≈ −"+l.toFixed(0)+"% akun"+(v>5?". Risiko tinggi: lot minimum bisa membuat setup ditolak.":".");
+/* ---------- pilihan timeframe & gaya ---------- */
+function syncChips(){
+ document.querySelectorAll("[data-tf]").forEach(b=>b.classList.toggle("on",b.dataset.tf===tf));
+ document.querySelectorAll("[data-style]").forEach(b=>b.classList.toggle("on",b.dataset.style===style));
 }
-el("risk").oninput=()=>setRisk(el("risk").value);
-el("riskN").onchange=()=>setRisk(el("riskN").value);
-setRisk(localStorage.getItem("mixyy_risk")||10);
+document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{tf=b.dataset.tf;localStorage.setItem("mixyy_tf",tf);syncChips()});
+document.querySelectorAll("[data-style]").forEach(b=>b.onclick=()=>{style=b.dataset.style;localStorage.setItem("mixyy_style",style);syncChips()});
+syncChips();
+
+/* ---------- upload (klik atau drag & drop) ---------- */
+function setShot(f){
+ if(f&&!/^image\/(png|jpeg|webp)$/.test(f.type)){el("analyzeMsg").textContent="Format harus PNG, JPG, atau WEBP.";return}
+ shotFile=f||null;
+ el("shotName").textContent=f?f.name:"PNG, JPG, WEBP (max 8MB)";
+ el("drop").classList.toggle("has",!!f);
+}
+el("shot").onchange=()=>setShot(el("shot").files[0]);
+["dragenter","dragover"].forEach(e=>el("drop").addEventListener(e,ev=>{ev.preventDefault();el("drop").classList.add("over")}));
+["dragleave","drop"].forEach(e=>el("drop").addEventListener(e,ev=>{ev.preventDefault();el("drop").classList.remove("over")}));
+el("drop").addEventListener("drop",ev=>{const f=ev.dataTransfer.files[0];if(f)setShot(f)});
 
 async function login(){
  password=el("pw").value;
@@ -222,54 +249,68 @@ function chk(ok,label,val){
  return `<li class="${ok?"ok":"no"}"><span>${ok?"✓":"✕"}</span><div><b>${label}</b>${val?`<em>${esc(val)}</em>`:""}</div></li>`;
 }
 
+function copyMsg(){
+ const t=el("msgText").textContent;
+ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(
+  ()=>el("analyzeMsg").textContent="Teks disalin.",
+  ()=>{const r=document.createRange();r.selectNodeContents(el("msgText"));const s=getSelection();s.removeAllRanges();s.addRange(r);el("analyzeMsg").textContent="Teks dipilih, tekan salin."}
+ );
+}
+
 function drawResult(r){
- const bias=r.bias_h4||"tidak jelas";
- const poi=r.poi_type?r.poi_type+((r.poi_low!=null&&r.poi_high!=null)?" · "+r.poi_low+"–"+r.poi_high:""):"Belum ada POI valid";
- const conf=(r.confirmations||[]).map(x=>`<li>${esc(x)}</li>`).join("");
  const skip=r.decision==="SKIP";
- const why=r.risk_guard_reason||(skip?r.caution:"");
+ const biasTxt={bullish:"BULLISH",bearish:"BEARISH",range:"RANGE"}[r.bias]||"—";
+ const warn=(r.warnings||[]).map(w=>`<p class="why warn">${esc(w)}</p>`).join("");
+ const head=`<div class="rh"><div class="dec ${esc(r.decision)}">${esc(r.decision)}</div><div class="q">${biasTxt} · ${esc(r.strength||"")}<br>${esc(r.style||"")} · ${esc(r.timeframe||"")} · conf ${r.confidence??"—"}/100</div></div>`;
+ if(skip){
+  return `<div class="res SKIP">${head}<p class="why">${esc(r.risk_guard_reason||r.caution||"Tidak ada setup yang jelas.")}</p>${warn}</div>`;
+ }
+ const area=(r.area_low!=null&&r.area_high!=null)?r.area_low+" – "+r.area_high:"—";
+ const liq=(r.liq_above!=null||r.liq_below!=null)?`Atas ${r.liq_above??"—"} · Bawah ${r.liq_below??"—"}`:"";
+ const conf=(r.confirmations||[]).map(x=>`<li>${esc(x)}</li>`).join("");
  return `<div class="res ${esc(r.decision)}">
-  <div class="rh"><div class="dec ${esc(r.decision)}">${esc(r.decision)}</div><div class="q">${esc(r.setup_quality||"")}<br>Confidence ${r.confidence??"—"}/100</div></div>
-  ${why?`<p class="why">${esc(why)}</p>`:""}
+  ${head}
+  <p class="why">${esc(r.entry_status||"")}</p>
   <div class="lv"><div><span>Entry</span><b>${r.entry??"—"}</b></div><div><span>SL</span><b>${r.sl??"—"}</b></div><div><span>TP</span><b>${r.tp??"—"}</b></div><div><span>RR</span><b>${r.rr??"—"}</b></div></div>
-  <div class="lv2"><div><span>Lot</span><b>${r.lot??0}</b></div><div><span>Risk dipilih</span><b>${r.risk_pct??"—"}%</b></div><div><span>Risk aktual</span><b>${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</b></div></div>
+  <div class="lv2"><div><span>TP2</span><b>${r.tp2??"—"}</b></div><div><span>Saran lot</span><b>${r.lot??0}</b></div><div><span>Risiko (info)</span><b>${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</b></div></div>
+  ${warn}
   <ul class="smc">
-   ${chk(["bullish","bearish"].includes(bias),"Bias H4",bias)}
-   ${chk(!!r.poi_type,"POI di H1",poi)}
-   ${chk(!!r.liquidity_sweep,"Liquidity sweep")}
-   ${chk(!!r.choch_m15,"CHoCH / MSS di M15")}
-   ${chk(!!r.ote_entry,"Entry di zona OTE (M5)",r.tp_target?"Target: "+r.tp_target:"")}
+   ${chk(r.bias!=="range","Bias",biasTxt)}
+   ${chk(r.zone!=="equilibrium","Zona harga","Harga "+(r.price??"—")+" di "+(r.zone||"—").toUpperCase())}
+   ${chk(!!liq,"Liquidity",liq)}
+   ${chk(true,"Area menarik",area+(r.setup?" · "+r.setup:""))}
+   ${chk(!!r.confirmation,"Konfirmasi di area",r.confirmation?"Ada reaksi":"Belum ada, tunggu reaksi")}
   </ul>
+  <pre class="msg" id="msgText">${esc(r.message||"")}</pre>
+  <button class="sec" onclick="copyMsg()">Salin teks scan</button>
   <details><summary>Alasan dan catatan</summary>
    <p>${esc(r.reason||"—")}</p><ul>${conf}</ul>
-   <p class="note">Invalidasi: ${esc(r.invalidation||"—")}<br>Catatan: ${esc(r.caution||"—")}</p>
+   <p class="note">Catatan: ${esc(r.caution||"—")}</p>
   </details>
  </div>`;
 }
 
 async function analyze(){
- const fd=new FormData();let count=0;
- [["h4","H4"],["h1","H1"],["m15","M15"],["m5","M5"]].forEach(([id,label])=>{
-  const f=el(id).files[0];
-  if(f){fd.append("files",f);fd.append("labels",label);count++}
- });
- if(!count){el("analyzeMsg").textContent="Upload minimal satu screenshot dulu.";return}
+ if(!shotFile){el("analyzeMsg").textContent="Upload screenshot dulu.";return}
+ const fd=new FormData();
+ fd.append("files",shotFile);fd.append("labels",tf);fd.append("style",style);
  fd.append("note",el("note").value);
- fd.append("risk_pct",el("riskN").value||el("risk").value);
  el("analyze").disabled=true;
- el("analyzeMsg").textContent="Mengirim screenshot dan data akun ke AI. Biasanya 10–40 detik.";
+ el("analyzeMsg").textContent="Mengirim screenshot ke AI. Biasanya 10–40 detik.";
  try{
   const d=await req("/api/analyze",{method:"POST",body:fd});
   el("result").innerHTML=drawResult(d.result);
-  el("analyzeMsg").textContent="Analisis selesai.";
+  el("analyzeMsg").textContent="Scan selesai.";
   const r=d.result;
-  if(r.entry!=null)el("entry").value=r.entry;
-  if(r.sl!=null)el("sl").value=r.sl;
-  if(r.tp!=null)el("tp").value=r.tp;
-  if(r.lot)el("lot").value=r.lot;
-  el("side").value=r.decision==="SELL"?"SELL":"BUY";
-  window.lastAn=r.decision==="SKIP"?null:{id:d.id,risk:r.risk_pct??null};
-  el("setup").value=["OB","FVG","OB+FVG"].includes(r.poi_type)&&r.decision!=="SKIP"?r.poi_type:"";
+  if(r.decision!=="SKIP"){
+   if(r.entry!=null)el("entry").value=r.entry;
+   if(r.sl!=null)el("sl").value=r.sl;
+   if(r.tp!=null)el("tp").value=r.tp;
+   if(r.lot)el("lot").value=r.lot;
+   el("side").value=r.decision;
+  }
+  window.lastAn=r.decision==="SKIP"?null:{id:d.id,risk:null};
+  el("setup").value=["OB","FVG","OB+FVG"].includes(r.setup)&&r.decision!=="SKIP"?r.setup:"";
   await refresh();
  }catch(e){el("analyzeMsg").textContent=e.message}
  finally{el("analyze").disabled=false}
@@ -339,12 +380,11 @@ function drawSetups(st){
 
 async function refresh(){
  const [s,a,t,c,cv,st]=await Promise.all([req("/api/status"),req("/api/analyses"),req("/api/journal"),req("/api/cashflow"),req("/api/equity-curve"),req("/api/stats/setups")]);
- if(s.risk){el("riskN").max=s.risk.max;el("risk").max=s.risk.max}
  el("balance").textContent=fmt(s.equity.balance);
  el("net").textContent=fmt(s.equity.net_pnl);
  el("win").textContent=s.equity.win_rate+"%";
 
- el("analyses").innerHTML=a.map(x=>`<div class="h"><div class="t"><b class="${esc(x.decision)}">${esc(x.decision)}</b><span class="muted">${esc(dt(x.created_at))}</span></div><div class="r">${esc(x.result.reason||"")}</div></div>`).join("")||"Belum ada analisis.";
+ el("analyses").innerHTML=a.map(x=>`<div class="h"><div class="t"><b class="${esc(x.decision)}">${esc(x.decision)}</b><span class="muted">${esc(dt(x.created_at))}</span></div><div class="r">${esc(x.result.reason||x.result.risk_guard_reason||"")}</div></div>`).join("")||"Belum ada analisis.";
 
  el("trades").innerHTML=t.map(x=>`<div class="h"><div class="t"><div><b class="${x.pnl>=0?"BUY":"SELL"}">${esc(x.side)} ${fmt(x.pnl)}</b><br><span class="muted">#${Number(x.id)} · ${esc(dt(x.created_at))}</span></div><button class="del" onclick="deleteTrade(${Number(x.id)})">Hapus</button></div>${x.note?`<div class="r">${esc(x.note)}</div>`:""}</div>`).join("")||"Belum ada trade.";
 
