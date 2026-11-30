@@ -39,10 +39,11 @@ button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transp
 .chips.c4{grid-template-columns:repeat(4,1fr)}.chips.c2{grid-template-columns:1fr 1fr}
 .chip{margin:0;padding:12px 6px;background:var(--bg);color:var(--muted);border:1px solid var(--line);font-size:14px}
 .chip.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}
-.drop{display:block;margin-top:14px;border:1px dashed var(--line);border-radius:12px;padding:26px 14px;text-align:center;cursor:pointer;background:var(--bg)}
+.drop{display:block;margin-top:14px;border:1px dashed var(--line);border-radius:12px;padding:22px 14px;text-align:center;cursor:pointer;background:var(--bg)}
 .drop.over,.drop.has{border-color:var(--gold)}
 .drop b{display:block;font-size:15px}.drop span{display:block;font-size:12px;color:var(--muted);margin-top:4px;word-break:break-all}
 .drop u{color:var(--gold)}
+.prev{max-width:100%;max-height:260px;border-radius:8px;margin:0 auto 10px;display:block}
 .hint{font-size:12px;color:var(--muted);margin-top:6px}
 .res{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);border-left:4px solid var(--muted)}
 .res.BUY{border-left-color:var(--buy)}.res.SELL{border-left-color:var(--sell)}
@@ -50,26 +51,29 @@ button.del{width:auto;margin:0;padding:6px 10px;font-size:12px;background:transp
 .dec{font:700 34px/1 var(--serif)}.BUY{color:var(--buy)}.SELL{color:var(--sell)}.SKIP{color:var(--muted)}
 .q{font-size:12px;color:var(--muted);text-align:right}
 .why{margin:10px 0 0;padding:9px 11px;border-radius:8px;background:var(--panel2);font-size:13px}
-.why.warn{border-left:3px solid var(--gold)}
-.lv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
-.lv div{background:var(--panel);border-radius:8px;padding:8px}
-.lv span{display:block;font-size:11px;color:var(--muted)}.lv b{font-size:15px;word-break:break-all}
-.lv2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-.lv2 div{background:var(--panel);border-radius:8px;padding:8px}.lv2 span{display:block;font-size:11px;color:var(--muted)}
-.smc{list-style:none;margin:14px 0 4px;padding:0 0 0 4px;border-left:2px solid var(--line)}
-.smc li{display:flex;gap:10px;margin:0 0 10px -15px;align-items:flex-start}
-.smc li>span{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--panel2);border:2px solid var(--bg)}
-.smc li.ok>span{background:var(--buy);color:#06251c}.smc li.no>span{background:#3a2724;color:var(--sell)}
-.smc b{font-size:14px}.smc em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+.blk{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+.blk h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+.blk p{margin:6px 0 0;font-size:13px}
+.big{font:700 24px var(--serif)}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.g4 div,.g2 div{background:var(--panel2);border-radius:8px;padding:7px 8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.g4 span,.g2 span{display:block;font-size:11px;color:var(--muted)}.g4 b,.g2 b{font-size:14px;word-break:break-all}
+.lvl div{font-size:13px;padding:2px 0}
+.tr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.tr:last-of-type{border:0}.tr span{color:var(--muted);flex:1}.tr b{font-size:15px}.tr em{font-style:normal;font-size:12px;color:var(--muted);min-width:110px;text-align:right}
+.tag2{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--gold)}
+.wl{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text)}.wl li{margin-bottom:4px}
 .msg{white-space:pre-wrap;font:13px/1.55 var(--sans);background:var(--panel2);border-radius:10px;padding:12px;margin:10px 0 0;word-break:break-word}
-details{margin-top:8px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
-details p{font-size:13px;margin:8px 0}details ul{margin:6px 0;padding-left:18px;font-size:13px}
+details{margin-top:10px}summary{cursor:pointer;font-size:13px;color:var(--gold)}
 .guide ol{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}.guide li{margin-bottom:6px}.guide b{color:var(--text)}
 .h{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
 .h:last-child{border:0}.h .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .h .r{color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
 .sc{max-height:260px;overflow-y:auto;overscroll-behavior:contain}
 .chart{width:100%;height:auto;display:block;background:var(--bg);border-radius:10px;margin:10px 0 8px}
+.lv2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.lv2 div{background:var(--panel);border-radius:8px;padding:8px}.lv2 span{display:block;font-size:11px;color:var(--muted)}
 .colL,.colR{display:contents}
 .pg{display:none}
 body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .pg[data-t=k]{display:block}
@@ -81,7 +85,7 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
  .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
  .colL,.colR{display:block}.pg{display:block!important}
 }
-@media(max-width:420px){.stats{grid-template-columns:1fr 1fr}.st:first-child{grid-column:span 2}.lv{grid-template-columns:1fr 1fr}}
+@media(max-width:420px){.stats{grid-template-columns:1fr 1fr}.st:first-child{grid-column:span 2}.g4{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
@@ -126,16 +130,18 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
 
    <label class="drop" id="drop">
     <input type="file" id="shot" accept="image/png,image/jpeg,image/webp" hidden>
-    <b>Drop screenshot chart MT5 di sini</b>
-    <span>atau <u>klik untuk pilih file</u></span>
+    <img id="prev" class="prev hidden" alt="Preview screenshot">
+    <b id="dropT">Drop screenshot chart MT5 di sini</b>
+    <span id="dropS">atau <u>klik untuk pilih file</u></span>
     <span id="shotName">PNG, JPG, WEBP (max 8MB)</span>
    </label>
+   <button type="button" id="clearShot" class="sec hidden" onclick="setShot(null)">Hapus screenshot</button>
 
    <details class="guide"><summary>Siapkan chart dalam 3 langkah</summary>
     <ol>
      <li><b>Pilih timeframe.</b> Buka XAUUSD di MT5, samakan dengan pilihan di atas.</li>
-     <li><b>Pakai candle yang sudah close.</b> Arahkan kursor ke candle terakhir yang sudah close, bukan yang masih berjalan.</li>
-     <li><b>Screenshot beserta datanya.</b> Pastikan nama XAUUSD, timeframe, harga, dan angka O H L C terlihat.</li>
+     <li><b>Pakai candle yang sudah close.</b> Aktifkan kursor (crosshair) lalu arahkan ke candle terakhir yang sudah close, bukan candle yang masih berjalan.</li>
+     <li><b>Screenshot beserta datanya.</b> Pastikan nama XAUUSD, timeframe, harga, dan angka O H L C di header chart terlihat.</li>
     </ol>
    </details>
 
@@ -192,7 +198,7 @@ body[data-tab=a] .pg[data-t=a],body[data-tab=j] .pg[data-t=j],body[data-tab=k] .
 let password=localStorage.getItem("mixyy_mobile_pw")||"";
 let pendingJournalRequestId=null,pendingCashflowRequestId=null;
 let tf=localStorage.getItem("mixyy_tf")||"H4",style=localStorage.getItem("mixyy_style")||"swing";
-let shotFile=null;
+let shotFile=null,prevUrl=null;
 const el=id=>document.getElementById(id);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=v=>"$"+Number(v||0).toFixed(2);
@@ -223,12 +229,19 @@ document.querySelectorAll("[data-tf]").forEach(b=>b.onclick=()=>{tf=b.dataset.tf
 document.querySelectorAll("[data-style]").forEach(b=>b.onclick=()=>{style=b.dataset.style;localStorage.setItem("mixyy_style",style);syncChips()});
 syncChips();
 
-/* ---------- upload (klik atau drag & drop) ---------- */
+/* ---------- upload (klik atau drag & drop) + preview ---------- */
 function setShot(f){
  if(f&&!/^image\/(png|jpeg|webp)$/.test(f.type)){el("analyzeMsg").textContent="Format harus PNG, JPG, atau WEBP.";return}
+ if(prevUrl){URL.revokeObjectURL(prevUrl);prevUrl=null}
  shotFile=f||null;
- el("shotName").textContent=f?f.name:"PNG, JPG, WEBP (max 8MB)";
+ if(!f)el("shot").value="";
  el("drop").classList.toggle("has",!!f);
+ el("prev").classList.toggle("hidden",!f);
+ el("clearShot").classList.toggle("hidden",!f);
+ el("dropT").classList.toggle("hidden",!!f);
+ el("dropS").classList.toggle("hidden",!!f);
+ el("shotName").textContent=f?f.name:"PNG, JPG, WEBP (max 8MB)";
+ if(f){prevUrl=URL.createObjectURL(f);el("prev").src=prevUrl}
 }
 el("shot").onchange=()=>setShot(el("shot").files[0]);
 ["dragenter","dragover"].forEach(e=>el("drop").addEventListener(e,ev=>{ev.preventDefault();el("drop").classList.add("over")}));
@@ -245,10 +258,6 @@ async function login(){
  }catch(e){el("loginMsg").textContent=e.message}
 }
 
-function chk(ok,label,val){
- return `<li class="${ok?"ok":"no"}"><span>${ok?"✓":"✕"}</span><div><b>${label}</b>${val?`<em>${esc(val)}</em>`:""}</div></li>`;
-}
-
 function copyMsg(){
  const t=el("msgText").textContent;
  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(
@@ -260,32 +269,42 @@ function copyMsg(){
 function drawResult(r){
  const skip=r.decision==="SKIP";
  const biasTxt={bullish:"BULLISH",bearish:"BEARISH",range:"RANGE"}[r.bias]||"—";
- const warn=(r.warnings||[]).map(w=>`<p class="why warn">${esc(w)}</p>`).join("");
- const head=`<div class="rh"><div class="dec ${esc(r.decision)}">${esc(r.decision)}</div><div class="q">${biasTxt} · ${esc(r.strength||"")}<br>${esc(r.style||"")} · ${esc(r.timeframe||"")} · conf ${r.confidence??"—"}/100</div></div>`;
+ const strTxt={strong:"KUAT",moderate:"SEDANG",weak:"LEMAH"}[r.strength]||"—";
+ const zoneTxt={premium:"PREMIUM",discount:"DISCOUNT",equilibrium:"EQUILIBRIUM"}[r.zone]||"—";
+ const warn=(r.warnings||[]).map(w=>`<li>${esc(w)}</li>`).join("");
+ const head=`<div class="rh"><div class="dec ${esc(r.decision)}">${esc(r.decision)}</div><div class="q">${esc(r.style||"")} · ${esc(r.timeframe||"")}<br>${skip?"":"Validitas "+esc(r.validity||"—")+" · "}conf ${r.confidence??"—"}/100</div></div>`;
  if(skip){
-  return `<div class="res SKIP">${head}<p class="why">${esc(r.risk_guard_reason||r.caution||"Tidak ada setup yang jelas.")}</p>${warn}</div>`;
+  return `<div class="res SKIP">${head}<p class="why">${esc(r.risk_guard_reason||"Tidak ada setup yang jelas.")}</p>${warn?`<ul class="wl">${warn}</ul>`:""}</div>`;
  }
- const area=(r.area_low!=null&&r.area_high!=null)?r.area_low+" – "+r.area_high:"—";
- const liq=(r.liq_above!=null||r.liq_below!=null)?`Atas ${r.liq_above??"—"} · Bawah ${r.liq_below??"—"}`:"";
- const conf=(r.confirmations||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+ const o=r.ohlc||{};
+ const lst=a=>(a&&a.length)?a.map(x=>`<div>${esc(x)}</div>`).join(""):"<div>—</div>";
+ const tps=(r.tps||[]).map(t=>`<div class="tr"><span>${esc(t.label)}</span><b>${esc(t.price)}</b><em>+${esc(t.pips)} pips · 1:${esc(t.rr)}</em></div>`).join("");
+ const dist=r.lq_distance!=null?(r.lq_distance>0?"+":"")+r.lq_distance:"—";
  return `<div class="res ${esc(r.decision)}">
   ${head}
-  <p class="why">${esc(r.entry_status||"")}</p>
-  <div class="lv"><div><span>Entry</span><b>${r.entry??"—"}</b></div><div><span>SL</span><b>${r.sl??"—"}</b></div><div><span>TP</span><b>${r.tp??"—"}</b></div><div><span>RR</span><b>${r.rr??"—"}</b></div></div>
-  <div class="lv2"><div><span>TP2</span><b>${r.tp2??"—"}</b></div><div><span>Saran lot</span><b>${r.lot??0}</b></div><div><span>Risiko (info)</span><b>${r.actual_risk_pct??0}% (${fmt(r.actual_risk_money)})</b></div></div>
-  ${warn}
-  <ul class="smc">
-   ${chk(r.bias!=="range","Bias",biasTxt)}
-   ${chk(r.zone!=="equilibrium","Zona harga","Harga "+(r.price??"—")+" di "+(r.zone||"—").toUpperCase())}
-   ${chk(!!liq,"Liquidity",liq)}
-   ${chk(true,"Area menarik",area+(r.setup?" · "+r.setup:""))}
-   ${chk(!!r.confirmation,"Konfirmasi di area",r.confirmation?"Ada reaksi":"Belum ada, tunggu reaksi")}
-  </ul>
-  <pre class="msg" id="msgText">${esc(r.message||"")}</pre>
-  <button class="sec" onclick="copyMsg()">Salin teks scan</button>
-  <details><summary>Alasan dan catatan</summary>
-   <p>${esc(r.reason||"—")}</p><ul>${conf}</ul>
-   <p class="note">Catatan: ${esc(r.caution||"—")}</p>
+  <div class="blk"><h3>Data candle close terakhir</h3>
+   <div class="g4"><div><span>Open</span><b>${o.open??"—"}</b></div><div><span>High</span><b>${o.high??"—"}</b></div><div><span>Low</span><b>${o.low??"—"}</b></div><div><span>Close</span><b>${o.close??"—"}</b></div></div>
+   <p>Harga sekarang <b>${r.price??"—"}</b></p></div>
+  <div class="blk"><h3>LQ (Liquidity Quartile)</h3>
+   <div class="big">${r.lq_level??"—"}</div>
+   <div class="g2" style="margin-top:6px"><div><span>Zona</span><b>${zoneTxt}</b></div><div><span>Jarak dari LQ</span><b>${dist}</b></div></div></div>
+  <div class="blk"><h3>Trend</h3><div class="big ${r.bias==="bullish"?"BUY":r.bias==="bearish"?"SELL":"SKIP"}">${biasTxt}</div><p class="muted">Strength: ${strTxt}</p></div>
+  <div class="blk"><h3>Bias direction</h3><div class="big ${esc(r.decision)}">${esc(r.decision)}</div><p>${esc(r.bias_explanation||r.reason||"")}</p></div>
+  <div class="blk"><h3>Struktur detail</h3>
+   <div class="g2"><div><span>Candle pattern</span><b>${esc(r.candle_pattern||"—")}</b></div><div><span>Liquidity sweep</span><b>${r.liquidity_sweep?"Terjadi":"Belum"}</b></div></div>
+   <div class="g2" style="margin-top:6px"><div class="lvl"><span>Resistance</span>${lst(r.resistances)}</div><div class="lvl"><span>Support</span>${lst(r.supports)}</div></div>
+   ${r.setup?`<p class="muted">Tipe area: ${esc(r.setup)}</p>`:""}</div>
+  <div class="blk"><h3>Trading setup <span class="tag2">Validitas: ${esc(r.validity||"—")}</span></h3>
+   <div class="tr"><span>Entry zone</span><b>${r.area_low} – ${r.area_high}</b><em>${esc(r.entry_status||"")}</em></div>
+   <div class="tr"><span>Stop loss</span><b>${r.sl}</b><em>${esc(r.sl_pips)} pips</em></div>
+   ${tps}
+   <div class="tr"><span>Risk : Reward (ke TP2)</span><b>1:${r.rr}</b><em></em></div>
+   <div class="lv2"><div><span>Saran lot</span><b>${r.lot??0}</b></div><div><span>Risiko (info)</span><b>${r.actual_risk_pct??0}%</b></div><div><span>Nominal</span><b>${fmt(r.actual_risk_money)}</b></div></div></div>
+  ${warn?`<div class="blk"><h3>⚠️ Peringatan</h3><ul class="wl">${warn}</ul></div>`:""}
+  ${r.analyst_note?`<div class="blk"><h3>Catatan analisa</h3><p>${esc(r.analyst_note)}</p></div>`:""}
+  <details><summary>Teks scan siap kirim</summary>
+   <pre class="msg" id="msgText">${esc(r.message||"")}</pre>
+   <button class="sec" onclick="copyMsg()">Salin teks scan</button>
   </details>
  </div>`;
 }
