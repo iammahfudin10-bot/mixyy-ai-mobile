@@ -29,14 +29,16 @@ def validate_and_size(result, balance, today_pnl):
 
         entry = float(out["entry"])
         sl = float(out["sl"])
-        tp = float(out["tp"])
         distance = abs(entry - sl)
         if distance <= 0:
             raise ValueError("Jarak SL nol.")
 
-        out["rr"] = round(abs(tp - entry) / distance, 2)
         out["sl_distance"] = round(distance, 2)
         out["risk_pct"] = pct
+
+        if out.get("rr") is None:
+            tp = float(out["tp"])
+            out["rr"] = round(abs(tp - entry) / distance, 2)
 
         if bal > 0 and contract > 0 and step > 0:
             budget = bal * pct / 100
