@@ -1,5 +1,6 @@
 import os
 import io
+import asyncio
 
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import HTMLResponse
@@ -24,18 +25,28 @@ from .db import (
 
 from .ai import analyze_images
 from .risk import validate_and_size
+from .office_db import init_office_db
+from .office_routes import router as office_router
+from . import scheduler
 
 
 app = FastAPI(title="MIXYY AI Mobile")
 app.mount("/static", StaticFiles(directory="static"), name="static")
+app.include_router(office_router)
 
 VALID_STYLES = ("scalping", "swing")
 VALID_TFS = ("D1", "H4", "H1", "M15", "M5")
 
 
+_bg = []
+
+
 @app.on_event("startup")
-def startup():
+async def startup():
     init_db()
+    init_office_db()
+    if os.getenv("DISABLE_SCHEDULER", "0") != "1":
+        _bg.append(asyncio.create_task(scheduler.loop()))
 
 
 def authorize(request: Request):
@@ -50,13 +61,19 @@ def authorize(request: Request):
 
 @app.get("/", response_class=HTMLResponse)
 def home():
+    return open("static/office.html", encoding="utf-8").read()
+
+
+@app.get("/classic", response_class=HTMLResponse)
+def classic():
+    """Versi lama (upload screenshot + password dashboard)."""
     return open("static/index.html", encoding="utf-8").read()
 
 
 @app.get("/manifest.webmanifest")
 def manifest():
     return {
-        "name": "MIXYY AI Trading Assistant",
+        "name": "MIXYY AI Office",
         "short_name": "MIXYY AI",
         "start_url": "/",
         "display": "standalone",
