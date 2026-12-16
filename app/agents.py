@@ -135,7 +135,7 @@ def _norm_fund(d, web):
             "as_of": datetime.now(timezone.utc).isoformat()}
 
 
-async def _llm_fundamental(use_web, use_reasoning=True):
+async def _llm_fundamental(use_web, use_reasoning=True, engine=None):
     key = os.getenv("OPENROUTER_API_KEY")
     model = os.getenv("FUNDAMENTAL_MODEL") or os.getenv("OPENROUTER_MODEL") or "anthropic/claude-haiku-5.5"
     if not key:
@@ -145,7 +145,12 @@ async def _llm_fundamental(use_web, use_reasoning=True):
             "messages": [{"role": "system", "content": FUND_SYSTEM.format(utc=utc)},
                          {"role": "user", "content": "Give the current fundamental read for XAUUSD now."}]}
     if use_web:
-        body["plugins"] = [{"id": "web", "max_results": int(os.getenv("FUNDAMENTAL_WEB_RESULTS", "4"))}]
+        plug = {"id": "web", "max_results": int(os.getenv("FUNDAMENTAL_WEB_RESULTS", "3"))}
+        if engine:                                   # tanpa engine = native (untuk Claude: tagihan provider, MAHAL)
+            plug["engine"] = engine
+            if engine == "parallel":
+                plug["mode"] = os.getenv("FUNDAMENTAL_WEB_MODE", "turbo")   # ~$0.001 per pencarian
+        body["plugins"] = [plug]
     eff = os.getenv("FUNDAMENTAL_REASONING", "low")
     if use_reasoning and eff != "off":
         body["reasoning"] = {"effort": eff}      # model reasoning jadi lebih cepat; diabaikan model yang tidak mendukung
@@ -164,7 +169,7 @@ async def _llm_fundamental(use_web, use_reasoning=True):
 
 async def fundamental_agent(force=False):
     """Dibagi ke semua perusahaan lewat cache DB supaya hemat biaya (default 30 menit)."""
-    ttl = int(os.getenv("FUNDAMENTAL_TTL_MIN", "30")) * 60
+    ttl = int(os.getenv("FUNDAMENTAL_TTL_MIN", "60")) * 60
     if not force:
         hit = odb.kv_get(FUND_KEY, ttl)
         if hit:
@@ -176,11 +181,13 @@ async def fundamental_agent(force=False):
                 return hit
         try:
             use_web = os.getenv("FUNDAMENTAL_WEB", "1") != "0"
-            attempts = [(use_web, True), (False, True), (False, False)] if use_web else [(False, True), (False, False)]
+            eng = os.getenv("FUNDAMENTAL_WEB_ENGINE", "parallel").strip().lower()
+            engines = [e for e in (eng, "exa") if e and e != "native"] if eng != "native" else [None]
+            attempts = ([(True, True, e) for e in engines] if use_web else []) + [(False, True, None), (False, False, None)]
             raw, web, last_err = None, False, None
-            for w, rs in attempts:
+            for w, rs, en in attempts:
                 try:
-                    raw = await asyncio.wait_for(_llm_fundamental(w, rs), FUND_TIMEOUT)
+                    raw = await asyncio.wait_for(_llm_fundamental(w, rs, en), FUND_TIMEOUT)
                     web = w
                     break
                 except asyncio.TimeoutError:
