@@ -8,6 +8,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="/static/icons/favicon-48.png">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <title>MIXYY AI Office</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+<script src="/static/office3d.js" defer></script>
 <style>
 :root{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2b303b;--text:#eceff4;--muted:#8f98a8;--gold:#d8b45c;--buy:#4cc2a3;--sell:#ef7b62;--blue:#6aa9ff;--serif:ui-serif,Georgia,"Times New Roman",serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
@@ -132,6 +134,11 @@ nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width
 nav button.on{color:var(--gold)}
 nav .nb{position:absolute;top:6px;left:calc(50% + 6px);background:var(--sell);color:#fff;font-size:10px;border-radius:99px;padding:0 5px;min-width:16px}
 svg.spark{width:100%;height:90px;display:block}
+.live{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.lvp{font:700 32px var(--serif);letter-spacing:.3px}.lvp.up{color:var(--buy)}.lvp.dn{color:var(--sell)}
+.flashu{animation:fu .6s}.flashd{animation:fd .6s}@keyframes fu{from{background:#4cc2a355}}@keyframes fd{from{background:#ef7b6255}}
+.lvpos{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.lvpips{font:700 30px var(--serif)}.bar3{height:6px;background:var(--panel2);border-radius:5px;margin-top:8px;position:relative;overflow:hidden}.bar3 i{position:absolute;top:0;bottom:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
@@ -183,6 +190,11 @@ svg.spark{width:100%;height:90px;display:block}
     <div class="st"><span>Win rate</span><b id="sWr">-</b></div>
   </div>
 
+  <div class="card" id="liveCard">
+    <div class="live"><span class="muted small">XAUUSD live</span><span class="lvp" id="lvPrice">-</span><span class="muted small" id="lvSrc"></span></div>
+    <div id="lvPos"></div>
+  </div>
+
   <!-- ---- Kantor ---- -->
   <section id="v-office">
     <div class="layout">
@@ -190,6 +202,7 @@ svg.spark{width:100%;height:90px;display:block}
         <div class="scene" id="scene"></div>
         <div class="runbar">
           <button id="runBtn">Jalankan tim sekarang</button>
+          <div class="row" style="margin-top:8px"><button class="sm sec" id="viewBtn">Tampilan: 3D</button><button class="sm sec" id="camBtn">Reset kamera</button></div>
           <div class="muted small" id="runInfo" style="margin-top:8px;text-align:center"></div>
         </div>
       </div>
@@ -276,7 +289,7 @@ $("#aGo").onclick=async()=>{
     TOKEN=d.token;store.set("mixyy_token",TOKEN);$("#aPass").value="";startApp();
   }catch(e){$("#aErr").textContent=e.message}finally{btn.disabled=false}
 };
-function logoutLocal(){TOKEN=null;store.del("mixyy_token");S=null;clearTimeout(pollT);$("#app").classList.add("hidden");$("#nav").classList.add("hidden");$("#modalRoot").innerHTML="";showAuth()}
+function logoutLocal(){TOKEN=null;store.del("mixyy_token");S=null;LIVE=null;clearTimeout(pollT);clearTimeout(liveT);$("#app").classList.add("hidden");$("#nav").classList.add("hidden");$("#modalRoot").innerHTML="";showAuth()}
 async function showAuth(){
   $("#auth").classList.remove("hidden");
   try{CFG=await api("/config")}catch(e){}
@@ -326,7 +339,7 @@ function deskSvg(role,d,color){
     <circle class="hand a" cx="-12" cy="14" r="6" fill="${d.skin}"/><circle class="hand b" cx="12" cy="14" r="6" fill="${d.skin}"/>
     ${extra}</g>`;
 }
-function buildScene(){
+function build2D(){
   const sc=$("#scene");
   let h=`<svg viewBox="0 0 640 640" id="sceneSvg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs><clipPath id="clipScr"><rect x="-40" y="-56" width="80" height="44"/></clipPath>
@@ -358,7 +371,7 @@ function tickClock(){
   h.setAttribute("transform",`rotate(${(n.getHours()%12)*30+n.getMinutes()/2} 580 56)`);
   m.setAttribute("transform",`rotate(${n.getMinutes()*6-120} 580 56)`);
 }
-function paintScene(){
+function paint2D(){
   if(!S)return;
   $("#sign").textContent=S.company.name;
   const run=S.running;$("#sceneSvg").classList.toggle("running",!!run);
@@ -373,6 +386,70 @@ function paintScene(){
     b.classList.toggle("hidden",!show);b.classList.toggle("work",working);
     if(show){const t=`<span>${esc(a.bubble)}</span>`;if(b.dataset.t!==t){b.innerHTML=t;b.dataset.t=t}}
   });
+}
+
+/* ---- pemilih 3D / 2D ---- */
+let SCENE3D=null;
+function want3D(){return store.get("mixyy_view")!=="2d"}
+function buildScene(){
+  if(SCENE3D){try{SCENE3D.dispose()}catch(e){}SCENE3D=null}
+  const sc=$("#scene");sc.innerHTML="";
+  if(want3D()&&window.Office3D&&Office3D.supported()){
+    try{SCENE3D=Office3D.create(sc,{onPick:openAgent});updateViewBtn();paintScene();if(LIVE)paintLive();return}
+    catch(e){console.warn("3D gagal, pakai 2D:",e);SCENE3D=null;sc.innerHTML=""}
+  }
+  build2D();updateViewBtn();paintScene();
+}
+function updateViewBtn(){
+  const b=$("#viewBtn"),ok=window.Office3D&&Office3D.supported();
+  b.textContent=SCENE3D?"Tampilan: 3D":"Tampilan: 2D";b.style.opacity=ok?1:.5;
+  $("#camBtn").classList.toggle("hidden",!SCENE3D);
+}
+$("#viewBtn").onclick=()=>{
+  if(!(window.Office3D&&Office3D.supported())){toast("3D tidak tersedia","Browser/perangkat ini tidak mendukung WebGL.");return}
+  store.set("mixyy_view",SCENE3D?"2d":"3d");buildScene();
+};
+$("#camBtn").onclick=()=>{if(SCENE3D)SCENE3D.resetView()};
+function paintScene(){
+  if(!S)return;
+  if(SCENE3D){
+    SCENE3D.setCompany(S.company.name);
+    SCENE3D.setAgents(S.agents.map(a=>({role:a.role,name:a.name,color:a.color,status:a.status,bubble:a.bubble,
+      showBubble:!!a.bubble&&(a.status==="working"||(a.bubble_age!=null&&a.bubble_age<75))})));
+    SCENE3D.setRunning(S.running?S.running.step:null);
+    return;
+  }
+  paint2D();
+}
+
+/* ---- harga live + posisi aktif ---- */
+let LIVE=null,liveT=null;
+async function pollLive(){
+  clearTimeout(liveT);if(!TOKEN)return;
+  try{
+    const d=await api("/price");
+    if(d.price){const prev=LIVE&&LIVE.price?LIVE.price.price:null;d.prev=prev;LIVE=d;paintLive()}
+  }catch(e){}
+  liveT=setTimeout(pollLive,document.hidden?20000:3000);
+}
+function paintLive(){
+  if(!LIVE||!LIVE.price)return;
+  const p=LIVE.price.price,prev=LIVE.prev,el=$("#lvPrice");
+  el.textContent=px(p);
+  if(prev!=null&&p!==prev){el.className="lvp "+(p>prev?"up":"dn");el.classList.remove("flashu","flashd");void el.offsetWidth;el.classList.add(p>prev?"flashu":"flashd")}
+  $("#lvSrc").textContent=(LIVE.price.source||"")+" · "+hhmm(new Date(LIVE.server_time*1000));
+  $("#pxPill").innerHTML="XAUUSD <b>"+px(p)+"</b>";
+  const pos=LIVE.positions||[];
+  $("#lvPos").innerHTML=pos.length?pos.map(q=>{
+    if(q.status==="OPEN"&&q.pips!=null){
+      const c=q.pips>=0?"pos":"neg",span=Math.max(1,(q.to_sl_pips||0)+(q.to_tp_pips||0)),pct=Math.max(2,Math.min(98,(q.to_sl_pips||0)/span*100));
+      return `<div class="lvpos"><div class="row" style="align-items:flex-end"><div><span class="${q.side}" style="font-weight:700">${q.side}</span> <span class="muted small">#${q.id} · entry ${px(q.entry)} · SL ${px(q.sl)}</span><div class="lvpips ${c}">${q.pips>=0?"+":""}${q.pips.toFixed(1)} pips</div></div><div style="text-align:right;flex:none"><div class="${c}" style="font:700 20px var(--serif)">${money(q.total_pnl)}</div><div class="muted small">sisa posisi ${money(q.floating_pnl)}</div></div></div>
+        <div class="bar3"><i style="left:0;width:${pct}%;background:#ef7b6240"></i><i style="left:${pct}%;right:0;background:#4cc2a340"></i><i style="left:calc(${pct}% - 2px);width:4px;background:var(--text)"></i></div>
+        <div class="muted small" style="display:flex;justify-content:space-between;margin-top:4px"><span>SL ${q.to_sl_pips.toFixed(1)} pips</span><span>${esc(q.next_tp)} ${q.to_tp_pips.toFixed(1)} pips lagi</span></div></div>`;
+    }
+    return `<div class="lvpos"><span class="${q.side}" style="font-weight:700">${q.side}</span> <span class="muted small">#${q.id} · menunggu entry ${px(q.entry)}${q.to_entry_pips!=null?" · jarak "+q.to_entry_pips.toFixed(1)+" pips":""}</span></div>`;
+  }).join(""):`<div class="muted small" style="margin-top:6px">Tidak ada posisi aktif.</div>`;
+  if(SCENE3D)SCENE3D.setLive({price:p,prev,positions:pos});
 }
 
 /* ================= state polling ================= */
@@ -405,7 +482,7 @@ function paintRun(){
   const b=$("#runBtn"),info=$("#runInfo"),r=S.running;
   b.disabled=!!r;
   const lbl={technical:"Teknikal sedang scan chart...",fundamental:"Fundamental sedang cek berita...",execution:"Execution sedang menyimpulkan..."};
-  b.textContent=r?lbl[r.step]||"Tim sedang bekerja...":"Jalankan tim sekarang";
+  b.textContent=r?(lbl[r.step]||"Tim sedang bekerja...")+" ("+Math.max(0,Math.round(S.server_time-r.since))+" dtk)":"Jalankan tim sekarang";
   const c=S.company,auto=c.auto_run_min>0?`Auto-run tiap ${c.auto_run_min} menit. `:"Mode manual. ";
   info.textContent=auto+(c.last_run_at?`Terakhir ${hhmm(c.last_run_at)}: ${c.last_run_summary||""}`:"Belum pernah dijalankan.");
 }
@@ -431,6 +508,7 @@ function handleToasts(){
   S.unseen.forEach(n=>{
     if(!seenPosted.has(n.id)){ids.push(n.id);seenPosted.add(n.id)}
     if(toastShown.has(n.id))return;toastShown.add(n.id);
+    if(SCENE3D){if(n.kind==="SIGNAL")SCENE3D.cheer("execution");else if(["TP1","TP2","TP3"].includes(n.kind))SCENE3D.cheer("report")}
     if(n.kind==="SIGNAL")return;
     const kind=["TP1","TP2","TP3"].includes(n.kind)?"win":n.kind==="SL"?"loss":"";
     toast(n.title,n.body,kind);
@@ -546,7 +624,7 @@ async function openAgent(role){
       <h3 style="margin-top:16px">Ganti nama karyawan</h3><div class="row"><input id="agName" maxlength="20" value="${esc(a.name)}"><input id="agColor" type="color" value="${esc(a.color)}" style="max-width:70px"></div>
       <button id="agSave" class="sec">Simpan</button>`);
     $("#agClose").onclick=closeModal;
-    $("#agSave").onclick=async()=>{try{await api("/agent/"+role,{method:"PATCH",body:{name:$("#agName").value.trim()||undefined,color:$("#agColor").value}});ROLE_COLOR[role]=$("#agColor").value;closeModal();buildScene();poll()}catch(e){toast("Gagal",e.message,"loss")}};
+    $("#agSave").onclick=async()=>{try{await api("/agent/"+role,{method:"PATCH",body:{name:$("#agName").value.trim()||undefined,color:$("#agColor").value}});ROLE_COLOR[role]=$("#agColor").value;closeModal();if(!SCENE3D)buildScene();poll()}catch(e){toast("Gagal",e.message,"loss")}};
   }catch(e){showModal(`<p class="err">${esc(e.message)}</p>`)}
 }
 
@@ -658,12 +736,12 @@ window.switchTab=switchTab;window.closeModal=closeModal;
 async function startApp(){
   $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");$("#nav").classList.remove("hidden");
   try{CFG=await api("/config")}catch(e){}
-  buildScene();switchTab("office");await poll();
+  buildScene();switchTab("office");pollLive();await poll();
 }
-(async()=>{
+window.addEventListener("load",async()=>{
   if(TOKEN){try{await api("/me");startApp();return}catch(e){}}
   showAuth();
-})();
+});
 </script>
 </body>
 </html>
