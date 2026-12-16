@@ -12,36 +12,40 @@
     } catch (e) { return false; }
   }
 
-  const ROLES = ["technical", "fundamental", "execution", "report"];
-  const LABEL = { technical: "Teknikal", fundamental: "Fundamental", execution: "Execution", report: "Report" };
-  const DESK = { technical: { x: -2.6, z: -2.4 }, fundamental: { x: 2.6, z: -2.4 }, execution: { x: -2.6, z: 1.8 }, report: { x: 2.6, z: 1.8 } };
+  const ROLES = ["technical", "fundamental", "execution", "report", "review"];
+  const LABEL = { technical: "Teknikal", fundamental: "Fundamental", execution: "Execution", report: "Report", review: "Review" };
+  const DESK = { technical: { x: -4.8, z: -3.2 }, fundamental: { x: 0, z: -3.2 }, execution: { x: 4.8, z: -3.2 }, report: { x: -2.4, z: 2.2 }, review: { x: 2.4, z: 2.2 } };
   const LOOK = {
     technical: { skin: 0xf2c9a0, hair: 0x2b2118, pants: 0x2b3446, style: "short" },
     fundamental: { skin: 0xe0ac80, hair: 0x1b1b2a, pants: 0x30324a, style: "short" },
     execution: { skin: 0xf5d0b0, hair: 0x6b4423, pants: 0x3a3226, style: "long" },
-    report: { skin: 0xc98f66, hair: 0x14141a, pants: 0x35283f, style: "bun" }
+    report: { skin: 0xc98f66, hair: 0x14141a, pants: 0x35283f, style: "bun" },
+    review: { skin: 0xe8bf9a, hair: 0x4a2f5e, pants: 0x3b2f33, style: "long" }
   };
   const SEAT_Z = 0.85;
+  const ROOM_W = 16, ROOM_D = 12;
+  const TARGET0 = [0, 1.0, 0.4];
 
   // ---------- graf jalan (koridor bebas meja) ----------
   const NODES = {
-    ET: [-2.6, -0.6], EF: [2.6, -0.6], EE: [-1.9, 3.4], ER: [1.9, 3.4],
-    A0: [0, -0.6], A1: [0, 0.9], A2: [0, 3.4], WN: [0, -4.1],
-    L1: [-4.4, -0.6], L2: [-4.4, 0.9], L3: [-4.4, 3.4],
-    R1: [4.4, -0.6], R2: [4.4, 0.9], R3: [4.4, 3.4]
+    L1: [-6.4, -1.2], ET: [-4.8, -1.2], GA: [-2.4, -1.2], EF: [0, -1.2], GB: [2.4, -1.2], EE: [4.8, -1.2], R1: [6.4, -1.2],
+    L2: [-6.4, 0.4], C0: [0, 0.4], R2: [6.4, 0.4],
+    L3: [-6.4, 4.4], ERp: [-2.4, 4.4], C2: [0, 4.4], ERv: [2.4, 4.4], R3: [6.4, 4.4],
+    WN: [-2.4, -4.6], WN2: [2.4, -4.6]
   };
-  const EDGES = [["ET", "A0"], ["ET", "L1"], ["A0", "EF"], ["EF", "R1"], ["A0", "WN"], ["A0", "A1"], ["A1", "A2"],
-    ["L1", "L2"], ["L2", "L3"], ["R1", "R2"], ["R2", "R3"], ["L2", "A1"], ["A1", "R2"], ["L3", "EE"], ["EE", "A2"],
-    ["A2", "ER"], ["ER", "R3"]];
+  const EDGES = [["L1", "ET"], ["ET", "GA"], ["GA", "EF"], ["EF", "GB"], ["GB", "EE"], ["EE", "R1"], ["L1", "L2"], ["L2", "L3"],
+    ["R1", "R2"], ["R2", "R3"], ["L2", "C0"], ["C0", "R2"], ["EF", "C0"], ["L3", "ERp"], ["ERp", "C2"], ["C2", "ERv"], ["ERv", "R3"],
+    ["C0", "C2"], ["GA", "WN"], ["GB", "WN2"]];
   const ADJ = {};
   EDGES.forEach(([a, b]) => { (ADJ[a] = ADJ[a] || []).push(b); (ADJ[b] = ADJ[b] || []).push(a); });
-  const EXIT = { technical: "ET", fundamental: "EF", execution: "EE", report: "ER" };
+  const EXIT = { technical: "ET", fundamental: "EF", execution: "EE", report: "ERp", review: "ERv" };
   const POIS = [
-    { node: "L3", yaw: -Math.PI / 2, what: "minum" },      // dispenser air
-    { node: "L1", yaw: -Math.PI / 2, what: "papan" },      // whiteboard
-    { node: "R1", yaw: Math.PI / 2, what: "kopi" },        // mesin kopi
+    { node: "L3", yaw: -Math.PI / 2, what: "minum" },
+    { node: "L1", yaw: -Math.PI / 2, what: "papan" },
+    { node: "R1", yaw: Math.PI / 2, what: "kopi" },
     { node: "R3", yaw: Math.PI / 2, what: "tanaman" },
-    { node: "WN", yaw: Math.PI, what: "jendela" }
+    { node: "WN", yaw: Math.PI, what: "tv" },
+    { node: "WN2", yaw: Math.PI, what: "buku" }
   ];
   function bfs(from, to) {
     if (from === to) return [from];
@@ -77,19 +81,19 @@
     container.appendChild(cv);
 
     const scene = new T.Scene();
-    scene.fog = new T.Fog(0x10131a, 38, 70);
-    const camera = new T.PerspectiveCamera(32, W0 / H0, 0.5, 120);
-    const target = new T.Vector3(0, 0.9, 0.2);
-    const cam = { th: 0.72, ph: 0.62, r: 25, thT: 0.72, phT: 0.62, rT: 25 };
+    scene.fog = new T.Fog(0x10131a, 60, 110);
+    const camera = new T.PerspectiveCamera(32, W0 / H0, 0.5, 160);
+    const target = new T.Vector3(TARGET0[0], TARGET0[1], TARGET0[2]), targetT = target.clone();
+    const cam = { th: 0.72, ph: 0.6, r: 35, thT: 0.72, phT: 0.6, rT: 35 };
     function placeCamera() {
-      cam.th = lerp(cam.th, cam.thT, 0.18); cam.ph = lerp(cam.ph, cam.phT, 0.18); cam.r = lerp(cam.r, cam.rT, 0.18);
+      target.lerp(targetT, 0.12); cam.th = lerp(cam.th, cam.thT, 0.18); cam.ph = lerp(cam.ph, cam.phT, 0.18); cam.r = lerp(cam.r, cam.rT, 0.18);
       camera.position.set(target.x + cam.r * Math.cos(cam.ph) * Math.sin(cam.th), target.y + cam.r * Math.sin(cam.ph),
         target.z + cam.r * Math.cos(cam.ph) * Math.cos(cam.th));
       camera.lookAt(target);
     }
     function fitRadius() {
       const a = (container.clientWidth || 400) / (container.clientHeight || 400);
-      return clamp(25 / Math.min(1, a * 1.05), 16, 42);
+      return clamp(Math.max(35 / a, 25), 22, 60);        // lebar ruangan menentukan zoom; tinggi minimum dijaga
     }
     cam.rT = cam.r = fitRadius();
 
@@ -125,13 +129,13 @@
     // ---------- cahaya ----------
     scene.add(new T.HemisphereLight(0xcfdcff, 0x3b3347, 0.78));
     const sun = new T.DirectionalLight(0xfff1dc, 0.85);
-    sun.position.set(7, 14, 9);
+    sun.position.set(9, 18, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
+    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 11, bottom: -11, near: 1, far: 50 });
     sun.shadow.bias = -0.0006;
     scene.add(sun);
-    const warm = new T.PointLight(0xffd9a0, 0.5, 14); warm.position.set(0, 3.4, 0.5); scene.add(warm);
+    const warm = new T.PointLight(0xffd9a0, 0.45, 20); warm.position.set(0, 4.2, 0.5); scene.add(warm);
 
     // ---------- ruangan ----------
     const room = new T.Group(); scene.add(room);
@@ -140,22 +144,24 @@
       x.fillStyle = "#6b7488"; x.fillRect(0, 0, 128, 128);
       x.fillStyle = "#737d92"; x.fillRect(0, 0, 64, 64); x.fillRect(64, 64, 64, 64);
       x.strokeStyle = "#5a6377"; x.lineWidth = 2; x.strokeRect(1, 1, 126, 126); x.beginPath(); x.moveTo(64, 0); x.lineTo(64, 128); x.moveTo(0, 64); x.lineTo(128, 64); x.stroke();
-      c.tex.wrapS = c.tex.wrapT = T.RepeatWrapping; c.tex.repeat.set(6, 5); c.tex.anisotropy = 8;
+      c.tex.wrapS = c.tex.wrapT = T.RepeatWrapping; c.tex.repeat.set(ROOM_W / 2, ROOM_D / 2); c.tex.anisotropy = 8;
       c.tex.needsUpdate = true;
       return c.tex;
     })();
-    const floor = new T.Mesh(new T.PlaneGeometry(12, 10), new T.MeshLambertMaterial({ map: floorTex }));
+    const floor = new T.Mesh(new T.PlaneGeometry(ROOM_W, ROOM_D), new T.MeshLambertMaterial({ map: floorTex }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; room.add(floor);
-    box(12.5, 0.4, 10.5, M(0x1e2330), 0, -0.2, 0, room, true);                    // tebal lantai (diorama)
-    const rug = new T.Mesh(new T.CircleGeometry(2.1, 40), M(0x4a3a63)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.012, 0.6); rug.scale.set(1.5, 1, 0.8); rug.receiveShadow = true; room.add(rug);
+    box(ROOM_W + 0.5, 0.4, ROOM_D + 0.5, M(0x1e2330), 0, -0.2, 0, room, true);
+    const rug = new T.Mesh(new T.CircleGeometry(3.2, 44), M(0x4a3a63)); rug.rotation.x = -Math.PI / 2; rug.position.set(0, 0.012, 0.4); rug.scale.set(1.7, 1, 0.55); rug.receiveShadow = true; room.add(rug);
 
-    const wallBack = box(12.4, 4.2, 0.25, M(0x424b63), 0, 2.1, -5.12, room);
-    const wallLeft = box(0.25, 4.2, 10.4, M(0x394159), -6.12, 2.1, 0, room);
-    box(12.4, 0.22, 0.3, M(0x262c3d), 0, 0.11, -4.95, room); box(0.3, 0.22, 10.4, M(0x262c3d), -5.95, 0.11, 0, room);
-    box(12.5, 0.12, 0.34, M(0xd8b45c), 0, 4.22, -5.1, room, true);               // list emas atas
-    box(0.34, 0.12, 10.5, M(0xd8b45c), -6.1, 4.22, 0, room, true);
+    const WH = 5.6, WZ = -ROOM_D / 2 - 0.12, WX = -ROOM_W / 2 - 0.12;
+    box(ROOM_W + 0.4, WH, 0.25, M(0x424b63), 0, WH / 2, WZ, room);
+    box(0.25, WH, ROOM_D + 0.4, M(0x394159), WX, WH / 2, 0, room);
+    box(ROOM_W + 0.4, 0.24, 0.3, M(0x262c3d), 0, 0.12, WZ + 0.17, room); box(0.3, 0.24, ROOM_D + 0.4, M(0x262c3d), WX + 0.17, 0.12, 0, room);
+    box(ROOM_W + 0.5, 0.14, 0.34, M(0xd8b45c), 0, WH + 0.02, WZ + 0.02, room, true);
+    box(0.34, 0.14, ROOM_D + 0.5, M(0xd8b45c), WX + 0.02, WH + 0.02, 0, room, true);
+    const BZ = -ROOM_D / 2 + 0.05, LX = -ROOM_W / 2 + 0.05;                    // permukaan dinding dalam
 
-    // jendela (dinding belakang tengah)
+    // dua jendela di dinding belakang
     const winTex = (() => {
       const c = canvasTex(256, 192), x = c.ctx, g = x.createLinearGradient(0, 0, 0, 192);
       g.addColorStop(0, "#2d5b94"); g.addColorStop(0.7, "#e0a86a"); g.addColorStop(1, "#c98a5a");
@@ -164,14 +170,16 @@
       x.fillStyle = "#1c2433"; [[20, 140, 38, 52], [62, 120, 30, 72], [100, 150, 40, 42], [150, 132, 26, 60], [210, 150, 36, 42]].forEach(r => x.fillRect(r[0], r[1], r[2], r[3]));
       c.tex.needsUpdate = true; return c.tex;
     })();
-    box(3.4, 2.2, 0.12, M(0x1a1e27), 0.4, 2.3, -4.95, room, true);
-    const win = new T.Mesh(new T.PlaneGeometry(3.1, 1.9), new T.MeshBasicMaterial({ map: winTex })); win.position.set(0.4, 2.3, -4.88); room.add(win);
-    box(0.08, 1.9, 0.06, M(0x1a1e27), 0.4, 2.3, -4.86, room, true); box(3.1, 0.08, 0.06, M(0x1a1e27), 0.4, 2.3, -4.86, room, true);
+    [-5.6, 5.6].forEach(wx => {
+      box(3.0, 2.3, 0.12, M(0x1a1e27), wx, 3.0, BZ + 0.06, room, true);
+      const win = new T.Mesh(new T.PlaneGeometry(2.7, 2.0), new T.MeshBasicMaterial({ map: winTex })); win.position.set(wx, 3.0, BZ + 0.14); room.add(win);
+      box(0.08, 2.0, 0.06, M(0x1a1e27), wx, 3.0, BZ + 0.16, room, true); box(2.7, 0.08, 0.06, M(0x1a1e27), wx, 3.0, BZ + 0.16, room, true);
+    });
 
-    // papan nama perusahaan (dinding belakang kanan)
+    // papan nama perusahaan (dinding kiri, besar)
     const sign = canvasTex(512, 128);
-    const signMesh = new T.Mesh(new T.PlaneGeometry(2.6, 0.65), new T.MeshBasicMaterial({ map: sign.tex }));
-    signMesh.position.set(0.4, 3.78, -4.88); room.add(signMesh);
+    const signMesh = new T.Mesh(new T.PlaneGeometry(4.4, 1.1), new T.MeshBasicMaterial({ map: sign.tex }));
+    signMesh.position.set(LX + 0.06, 4.1, 1.2); signMesh.rotation.y = Math.PI / 2; room.add(signMesh);
     function drawSign(name) {
       const x = sign.ctx; x.fillStyle = "#1b1608"; x.fillRect(0, 0, 512, 128);
       x.strokeStyle = "#d8b45c"; x.lineWidth = 8; x.strokeRect(6, 6, 500, 116);
@@ -182,67 +190,72 @@
     }
     drawSign("MIXYY AI");
 
-    // TV harga (dinding belakang kiri)
-    const tv = canvasTex(512, 288);
-    box(3.0, 1.75, 0.1, M(0x0c0e13), -3.6, 2.95, -4.95, room, true);
-    const tvMesh = new T.Mesh(new T.PlaneGeometry(2.8, 1.58), new T.MeshBasicMaterial({ map: tv.tex })); tvMesh.position.set(-3.6, 2.95, -4.88); room.add(tvMesh);
+    // TV harga BESAR di dinding belakang tengah (tap untuk zoom)
+    const tv = canvasTex(768, 432);
+    box(6.2, 3.5, 0.14, M(0x0c0e13), 0, 3.85, BZ + 0.08, room, true);
+    const tvMesh = new T.Mesh(new T.PlaneGeometry(5.9, 3.2), new T.MeshBasicMaterial({ map: tv.tex })); tvMesh.position.set(0, 3.85, BZ + 0.17); tvMesh.userData.role = "tv"; room.add(tvMesh);
     let live = { price: null, prev: null, pos: [] };
     function drawTV() {
-      const x = tv.ctx; x.fillStyle = "#0b1018"; x.fillRect(0, 0, 512, 288);
-      x.fillStyle = "#1b2433"; x.fillRect(0, 0, 512, 44);
-      x.fillStyle = "#d8b45c"; x.font = "bold 26px system-ui,sans-serif"; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText("XAU/USD", 18, 24);
-      x.fillStyle = "#8f98a8"; x.font = "18px system-ui,sans-serif"; x.textAlign = "right"; x.fillText(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), 494, 24);
+      const x = tv.ctx, W = 768, H = 432; x.textBaseline = "middle";
+      x.fillStyle = "#0b1018"; x.fillRect(0, 0, W, H);
+      x.fillStyle = "#1b2433"; x.fillRect(0, 0, W, 64);
+      x.fillStyle = "#d8b45c"; x.font = "bold 40px system-ui,sans-serif"; x.textAlign = "left"; x.fillText("XAU/USD", 26, 34);
+      x.fillStyle = "#8f98a8"; x.font = "28px system-ui,sans-serif"; x.textAlign = "right"; x.fillText(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), W - 26, 34);
       const p = live.price, up = live.prev == null || p >= live.prev;
       x.textAlign = "left"; x.fillStyle = p ? (up ? "#4cc2a3" : "#ef7b62") : "#59627a";
-      x.font = "bold 78px system-ui,sans-serif"; x.fillText(p ? p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "--", 18, 112);
-      x.font = "bold 44px system-ui,sans-serif"; if (p) x.fillText(up ? "\u25B2" : "\u25BC", 440, 112);
+      x.font = "bold 128px system-ui,sans-serif"; x.fillText(p ? p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "--", 26, 150);
+      x.font = "bold 70px system-ui,sans-serif"; if (p) x.fillText(up ? "\u25B2" : "\u25BC", W - 100, 150);
+      x.fillStyle = "#151c29"; x.fillRect(20, 214, W - 40, 198);
       const op = (live.pos || []).filter(q => q.status === "OPEN" && q.pips != null)[0];
-      x.fillStyle = "#151c29"; x.fillRect(14, 150, 484, 122);
-      x.textAlign = "left"; x.textBaseline = "middle";
       if (op) {
         const col = op.pips >= 0 ? "#4cc2a3" : "#ef7b62";
-        x.fillStyle = op.side === "BUY" ? "#4cc2a3" : "#ef7b62"; x.font = "bold 34px system-ui,sans-serif"; x.fillText(op.side + " @ " + op.entry.toFixed(2), 28, 184);
-        x.fillStyle = col; x.font = "bold 64px system-ui,sans-serif"; x.fillText((op.pips >= 0 ? "+" : "") + op.pips.toFixed(1) + " pips", 28, 238);
-        x.font = "bold 30px system-ui,sans-serif"; x.textAlign = "right"; x.fillText((op.total_pnl >= 0 ? "+$" : "-$") + Math.abs(op.total_pnl).toFixed(2), 486, 238);
+        x.textAlign = "left"; x.fillStyle = op.side === "BUY" ? "#4cc2a3" : "#ef7b62"; x.font = "bold 46px system-ui,sans-serif"; x.fillText(op.side + "  @ " + op.entry.toFixed(2), 42, 252);
+        x.fillStyle = col; x.font = "bold 92px system-ui,sans-serif"; x.fillText((op.pips >= 0 ? "+" : "") + op.pips.toFixed(1) + " pips", 42, 322);
+        x.textAlign = "right"; x.font = "bold 50px system-ui,sans-serif"; x.fillText((op.total_pnl >= 0 ? "+$" : "-$") + Math.abs(op.total_pnl).toFixed(2), W - 42, 252);
+        x.fillStyle = "#8f98a8"; x.font = "28px system-ui,sans-serif"; x.textAlign = "left";
+        x.fillText("SL " + (op.to_sl_pips != null ? op.to_sl_pips.toFixed(1) : "-") + " pips", 42, 392);
+        x.textAlign = "right"; x.fillText((op.next_tp || "TP") + " " + (op.to_tp_pips != null ? op.to_tp_pips.toFixed(1) : "-") + " pips lagi", W - 42, 392);
       } else {
         const pend = (live.pos || [])[0];
-        x.fillStyle = "#8f98a8"; x.font = "bold 28px system-ui,sans-serif";
-        x.fillText(pend ? "Menunggu entry " + pend.side + " @ " + pend.entry.toFixed(2) : "Tidak ada posisi aktif", 28, 190);
-        x.font = "22px system-ui,sans-serif"; x.fillText(pend && pend.to_entry_pips != null ? "Jarak ke entry " + pend.to_entry_pips.toFixed(1) + " pips" : "Tim sedang memantau pasar", 28, 232);
+        x.textAlign = "left"; x.fillStyle = "#8f98a8"; x.font = "bold 44px system-ui,sans-serif";
+        x.fillText(pend ? "Menunggu entry " + pend.side : "Tidak ada posisi aktif", 42, 270);
+        x.font = "32px system-ui,sans-serif"; x.fillText(pend ? "@ " + pend.entry.toFixed(2) + (pend.to_entry_pips != null ? "  \u00b7  jarak " + pend.to_entry_pips.toFixed(1) + " pips" : "") : "Tim sedang memantau pasar", 42, 340);
       }
       tv.tex.needsUpdate = true;
     }
     drawTV();
 
-    // jam dinding
-    const clock = new T.Group(); clock.position.set(-5.9, 3.3, -1.6); clock.rotation.y = Math.PI / 2; room.add(clock);
-    cyl(0.42, 0.42, 0.08, M(0xe9e4d2), 0, 0, 0, clock, 24).rotation.x = Math.PI / 2;
-    const hH = box(0.05, 0.22, 0.03, M(0x222222), 0, 0.1, 0.06, new T.Group(), true), hM = box(0.035, 0.32, 0.03, M(0x222222), 0, 0.15, 0.07, new T.Group(), true);
+    // jam dinding (dinding kiri)
+    const clock = new T.Group(); clock.position.set(LX + 0.08, 4.5, -3.4); clock.rotation.y = Math.PI / 2; room.add(clock);
+    cyl(0.45, 0.45, 0.08, M(0xe9e4d2), 0, 0, 0, clock, 24).rotation.x = Math.PI / 2;
+    const hH = box(0.05, 0.24, 0.03, M(0x222222), 0, 0.11, 0.06, new T.Group(), true), hM = box(0.035, 0.34, 0.03, M(0x222222), 0, 0.16, 0.07, new T.Group(), true);
     const hHg = new T.Group(), hMg = new T.Group(); hHg.add(hH); hMg.add(hM); clock.add(hHg); clock.add(hMg);
 
     // papan tulis (dinding kiri)
-    box(0.08, 1.5, 2.4, M(0xeeeeee), -5.95, 2.0, -0.6, room);
-    box(0.1, 1.6, 2.5, M(0x8a8f9c), -5.98, 2.0, -0.6, room, true);
-    for (let i = 0; i < 5; i++) box(0.02, 0.04, 0.5 + Math.random() * 0.8, M([0x4cc2a3, 0xef7b62, 0x6aa9ff][i % 3]), -5.88, 2.5 - i * 0.22, -0.9 + Math.random() * 0.2, room, true);
-    // rak buku (dinding kiri belakang)
-    box(0.5, 2.2, 1.8, M(0x5e432b), -5.7, 1.1, -3.9, room);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) box(0.3, 0.34, 0.22, M([0xd8b45c, 0x6aa9ff, 0xef7b62, 0x4cc2a3, 0xc38bff][(i + j) % 5]), -5.5, 0.4 + i * 0.5, -4.5 + j * 0.34, room, true);
-    // dispenser air (kiri depan)
-    { const g = new T.Group(); g.position.set(-5.5, 0, 3.4); room.add(g);
+    box(0.08, 1.6, 2.6, M(0xeeeeee), LX + 0.08, 2.1, -1.2, room);
+    box(0.1, 1.7, 2.7, M(0x8a8f9c), LX + 0.04, 2.1, -1.2, room, true);
+    for (let i = 0; i < 5; i++) box(0.02, 0.04, 0.5 + Math.random() * 0.9, M([0x4cc2a3, 0xef7b62, 0x6aa9ff][i % 3]), LX + 0.14, 2.6 - i * 0.22, -1.6 + Math.random() * 0.3, room, true);
+    // rak buku (dinding belakang, di antara meja)
+    box(2.0, 2.0, 0.5, M(0x5e432b), 2.4, 1.0, BZ + 0.3, room);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) box(0.3, 0.34, 0.3, M([0xd8b45c, 0x6aa9ff, 0xef7b62, 0x4cc2a3, 0xc38bff][(i + j) % 5]), 1.7 + j * 0.34, 0.4 + i * 0.45, BZ + 0.58, room, true);
+    // dispenser air
+    { const g = new T.Group(); g.position.set(-7.4, 0, 4.4); room.add(g);
       box(0.5, 1.0, 0.5, M(0xdfe6f0), 0, 0.5, 0, g); cyl(0.2, 0.2, 0.5, M(0x6aa9ff, { transparent: true, opacity: 0.8 }), 0, 1.3, 0, g, 16); box(0.12, 0.1, 0.14, M(0xef7b62), 0.28, 0.75, 0, g, true); }
-    // mesin kopi (kanan)
-    { const g = new T.Group(); g.position.set(5.5, 0, -0.6); room.add(g);
+    // mesin kopi
+    { const g = new T.Group(); g.position.set(7.4, 0, -1.2); room.add(g);
       box(0.8, 0.8, 1.0, M(0x6a4a2a), 0, 0.4, 0, g); box(0.5, 0.55, 0.5, M(0x20242d), 0, 1.08, 0, g); sph(0.05, M(0xef7b62), -0.2, 1.2, 0.26, g, 8); }
-    // tanaman (kanan depan) & tanaman pojok
+    // sofa kecil + meja (sudut depan kanan, pemanis)
+    { const g = new T.Group(); g.position.set(7.0, 0, 2.2); g.rotation.y = -Math.PI / 2; room.add(g);
+      box(1.8, 0.4, 0.8, M(0x5a4a7a), 0, 0.3, 0, g); box(1.8, 0.5, 0.2, M(0x4d3f6a), 0, 0.7, -0.3, g); box(0.2, 0.3, 0.8, M(0x4d3f6a), -0.9, 0.55, 0, g); box(0.2, 0.3, 0.8, M(0x4d3f6a), 0.9, 0.55, 0, g); }
     function plant(x, z, s) { const g = new T.Group(); g.position.set(x, 0, z); g.scale.setScalar(s || 1); room.add(g);
       cyl(0.3, 0.24, 0.5, M(0x6a4a2a), 0, 0.25, 0, g); sph(0.4, M(0x2f7d4f), 0, 0.85, 0, g, 10); sph(0.3, M(0x3a9a60), 0.2, 1.1, 0.1, g, 8); sph(0.26, M(0x3a9a60), -0.2, 1.05, -0.1, g, 8); }
-    plant(5.5, 3.4, 1.15); plant(-5.5, -4.5, 1.0); plant(5.5, -4.5, 1.0);
+    plant(7.4, 4.8, 1.2); plant(-7.4, -5.4, 1.1); plant(7.4, -5.4, 1.1); plant(-7.4, 2.6, 0.9);
 
     // jalur data (lampu lantai) antar meja
     const FLOW = [
-      [[-2.6, -0.6], [0, -0.6], [2.6, -0.6]],
-      [[2.6, -0.6], [0, -0.6], [0, 0.9], [0, 3.4], [-1.9, 3.4]],
-      [[-1.9, 3.4], [1.9, 3.4]]
+      [[-4.8, -1.2], [0, -1.2]],
+      [[0, -1.2], [4.8, -1.2]],
+      [[4.8, -1.2], [4.8, 0.4], [0, 0.4], [0, 4.4], [-2.4, 4.4]]
     ];
     const flowMats = [], flowCurves = [];
     FLOW.forEach((pts, i) => {
@@ -250,13 +263,13 @@
       let len = 0; const segs = [];
       for (let k = 0; k < pts.length - 1; k++) {
         const a = pts[k], b = pts[k + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a, b, l, s0: len }); len += l;
-        const m = new T.Mesh(new T.PlaneGeometry(l + 0.08, 0.09), mat); m.rotation.x = -Math.PI / 2;
-        m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]) * -1 + 0; m.position.set((a[0] + b[0]) / 2, 0.02, (a[1] + b[1]) / 2); room.add(m);
+        const m = new T.Mesh(new T.PlaneGeometry(l + 0.08, 0.1), mat); m.rotation.x = -Math.PI / 2;
+        m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]) * -1; m.position.set((a[0] + b[0]) / 2, 0.02, (a[1] + b[1]) / 2); room.add(m);
       }
       flowCurves.push({ segs, len });
     });
-    const packet = new T.Mesh(new T.SphereGeometry(0.16, 14, 10), new T.MeshBasicMaterial({ color: 0xffd36b })); packet.visible = false; scene.add(packet);
-    const packetGlow = new T.PointLight(0xffd36b, 0.9, 4); packet.add(packetGlow);
+    const packet = new T.Mesh(new T.SphereGeometry(0.2, 14, 10), new T.MeshBasicMaterial({ color: 0xffd36b })); packet.visible = false; scene.add(packet);
+    const packetGlow = new T.PointLight(0xffd36b, 0.9, 5); packet.add(packetGlow);
     function flowPoint(ci, t) {
       const c = flowCurves[ci], d = t * c.len; let s = c.segs[c.segs.length - 1];
       for (const q of c.segs) if (d <= q.s0 + q.l) { s = q; break; }
@@ -290,6 +303,9 @@
         x.textAlign = "left"; x.fillStyle = "#d8b45c";
         const lines = info && info.entry ? ["Entry " + info.entry, "SL " + info.sl, "TP1 " + info.tp1] : ["Menunggu setup...", "", ""];
         lines.forEach((l, i) => { x.font = "bold 20px system-ui"; x.fillText(l, 18, 86 + i * 26 + (working ? Math.sin(t * 8 + i) * 1.5 : 0)); });
+      } else if (role === "review") {
+        x.fillStyle = "#1c1410"; x.fillRect(0, 0, w, h);
+        for (let i = 0; i < 5; i++) { const ok = i % 3 !== 0; x.fillStyle = ok ? "#4cc2a3" : "#ef7b62"; x.font = "bold 26px system-ui"; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(ok ? "\u2713" : "\u2717", 16, 26 + i * 28); x.fillStyle = "#ffb59c"; x.fillRect(52, 18 + i * 28, 80 + ((Math.sin(t * (working ? 2 : 0.3) + i * 1.9) + 1) * 55), 12); }
       } else {
         x.fillStyle = "#150f1e"; x.fillRect(0, 0, w, h);
         for (let i = 0; i < 8; i++) { const base = 30 + ((i * 37) % 70); const hh = base + (working ? (Math.sin(t * 3 + i) + 1) * 22 : 18); x.fillStyle = i % 2 ? "#c38bff" : "#a569e8"; x.fillRect(18 + i * 29, h - 14 - hh, 20, hh); }
@@ -313,6 +329,7 @@
       cyl(0.07, 0.06, 0.12, M(0xe8e8f0), 0.95, 0.85, 0.2, g, 10);
       if (role === "technical") { cyl(0.12, 0.1, 0.18, M(0x6a4a2a), -0.95, 0.88, -0.1, g, 10); sph(0.17, M(0x2f7d4f), -0.95, 1.1, -0.1, g, 8); }
       if (role === "execution") { box(0.35, 0.04, 0.45, M(0xf2eedf), -0.9, 0.81, 0.1, g, true); box(0.35, 0.04, 0.45, M(0xe4dfcb), -0.88, 0.85, 0.12, g, true); }
+      if (role === "review") { box(0.45, 0.06, 0.34, M(0xff8f6b), -0.85, 0.81, 0.1, g, true); box(0.42, 0.05, 0.3, M(0xf2eedf), -0.85, 0.86, 0.1, g, true); box(0.4, 0.05, 0.3, M(0x6aa9ff), -0.85, 0.91, 0.1, g, true); }
       if (role === "report") { box(0.5, 0.05, 0.38, M(0x20242d), -0.85, 0.81, 0.1, g, true); box(0.5, 0.03, 0.34, M(0xc38bff), -0.85, 0.85, 0.1, g, true); }
       // kursi
       const chair = new T.Group(); chair.position.set(0, 0, SEAT_Z); g.add(chair);
@@ -517,8 +534,8 @@
       const p = ptrs.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (downAt) downAt.moved += Math.abs(dx) + Math.abs(dy);
-      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.rT = clamp(r0 * pinch0 / d, 13, 44); }
-      else { cam.thT = clamp(cam.thT - dx * 0.006, 0.05, 1.4); cam.phT = clamp(cam.phT + dy * 0.005, 0.3, 1.1); }
+      if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0) cam.rT = clamp(r0 * pinch0 / d, 8, 56); }
+      else { cam.thT = clamp(cam.thT - dx * 0.006, -0.2, 1.4); cam.phT = clamp(cam.phT + dy * 0.005, 0.3, 1.1); }
     });
     function up(e) {
       ptrs.delete(e.pointerId); cv.style.cursor = "grab";
@@ -526,13 +543,23 @@
       if (ptrs.size < 2) pinch0 = 0; if (ptrs.size === 0) downAt = null;
     }
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-    cv.addEventListener("wheel", e => { e.preventDefault(); cam.rT = clamp(cam.rT * (1 + Math.sign(e.deltaY) * 0.08), 13, 44); }, { passive: false });
+    cv.addEventListener("wheel", e => { e.preventDefault(); cam.rT = clamp(cam.rT * (1 + Math.sign(e.deltaY) * 0.08), 8, 56); }, { passive: false });
     const ray = new T.Raycaster(), ndc = new T.Vector2();
     function pick(e) {
       const rc = cv.getBoundingClientRect(); ndc.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
-      ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables, false);
-      if (hits.length && opts.onPick) opts.onPick(hits[0].object.userData.role);
+      ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(pickables.concat([tvMesh]), false);
+      if (!hits.length) return;
+      const r = hits[0].object.userData.role;
+      if (r === "tv") toggleFocusTV(); else if (opts.onPick) opts.onPick(r);
     }
+
+    let tvFocus = false;
+    function toggleFocusTV() {
+      tvFocus = !tvFocus;
+      if (tvFocus) { targetT.set(0, 3.6, -5.5); cam.thT = 0.12; cam.phT = 0.1; cam.rT = 11; }
+      else resetView();
+    }
+    function resetView() { tvFocus = false; targetT.set(TARGET0[0], TARGET0[1], TARGET0[2]); cam.thT = 0.72; cam.phT = 0.6; cam.rT = fitRadius(); }
 
     // ---------- loop ----------
     let raf = 0, last = performance.now(), tAcc = 0, disposed = false, frames = 0, slowMs = 0, visible = true, running = null, flowT = 0, execInfo = null, lastScr = 0;
@@ -558,7 +585,7 @@
       renderer.render(scene, camera);
     }
     function resize() { const w = container.clientWidth || 400, h = container.clientHeight || 400; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    const ro = ("ResizeObserver" in window) ? new ResizeObserver(() => { resize(); cam.rT = fitRadius() * (cam.rT / (cam.rT || 1)); }) : null; if (ro) ro.observe(container);
+    const ro = ("ResizeObserver" in window) ? new ResizeObserver(() => { resize(); if (!tvFocus) cam.rT = fitRadius(); }) : null; if (ro) ro.observe(container);
     resize(); placeCamera(); raf = requestAnimationFrame(frame);
 
     // ---------- API ----------
@@ -581,7 +608,8 @@
       setRunning(step) { running = step; },
       walkTo(role, i) { const a = agents[role], p = POIS[i % POIS.length]; if (a && a.state === "seated") leaveSeat(a, p.node, p); },
       cheer(role) { const a = agents[role]; if (a && a.state === "seated") { a.action = "cheer"; a.actT = 0; a.actDur = 2.2; } },
-      resetView() { cam.thT = 0.72; cam.phT = 0.62; cam.rT = fitRadius(); },
+      resetView,
+      focusTV: toggleFocusTV,
       dispose() { disposed = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); if (io) io.disconnect(); renderer.dispose(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); container.innerHTML = ""; },
       _debug: { agents, camera, cam, renderer }
     };

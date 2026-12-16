@@ -56,6 +56,7 @@ button:disabled{opacity:.55;cursor:wait}
 .layout{display:grid;gap:12px}
 @media(min-width:900px){.layout{grid-template-columns:minmax(0,560px) 1fr;align-items:start}}
 .scene{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:1/1;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#12161e;user-select:none}
+.scene.s3d{aspect-ratio:1/.82}
 .scene svg{position:absolute;inset:0;width:100%;height:100%}
 .sign{position:absolute;left:50%;top:8.2%;transform:translate(-50%,-50%);max-width:46%;padding:5px 14px;border:2px solid var(--gold);border-radius:8px;background:#1b1608;color:var(--gold);font:700 clamp(11px,3.2vw,16px) var(--serif);letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 0 #0008}
 .chipn{position:absolute;transform:translate(-50%,0);text-align:center;pointer-events:none;white-space:nowrap}
@@ -63,9 +64,9 @@ button:disabled{opacity:.55;cursor:wait}
 .chipn small{color:#aab3c4;font-weight:500}
 .dot{width:7px;height:7px;border-radius:50%;background:#59627a;display:inline-block}
 .dot.working{background:#ffb347;animation:pulse .8s infinite}.dot.idle{background:var(--buy)}
-.bub{position:absolute;transform:translate(-50%,-100%);width:42%;background:#f4f1e6;color:#1a1a1a;border-radius:12px;padding:6px 9px;font:500 clamp(9.5px,2.55vw,12px)/1.3 var(--sans);box-shadow:0 3px 0 #0006;z-index:3;cursor:pointer;animation:pop .25s ease-out}
+.bub{position:absolute;transform:translate(-50%,-100%);width:38%;background:#f4f1e6;color:#1a1a1a;border-radius:12px;padding:6px 9px;font:500 clamp(9px,2.3vw,11.5px)/1.28 var(--sans);box-shadow:0 3px 0 #0006;z-index:3;cursor:pointer;animation:pop .25s ease-out}
 .bub:after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#f4f1e6}
-.bub span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.bub span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .bub.work{background:#fff3cf}.bub.work span:after{content:"...";display:inline-block;width:0;overflow:hidden;vertical-align:bottom;animation:dots 1.2s steps(4) infinite}
 .hit{cursor:pointer}
 .hotspot{position:absolute;width:30%;height:27%;transform:translate(-50%,-50%);cursor:pointer;z-index:2}
@@ -202,7 +203,7 @@ svg.spark{width:100%;height:90px;display:block}
         <div class="scene" id="scene"></div>
         <div class="runbar">
           <button id="runBtn">Jalankan tim sekarang</button>
-          <div class="row" style="margin-top:8px"><button class="sm sec" id="viewBtn">Tampilan: 3D</button><button class="sm sec" id="camBtn">Reset kamera</button></div>
+          <div class="row" style="margin-top:8px"><button class="sm sec" id="viewBtn">Tampilan: 3D</button><button class="sm sec" id="tvBtn">Zoom TV</button><button class="sm sec" id="camBtn">Reset kamera</button></div>
           <div class="muted small" id="runInfo" style="margin-top:8px;text-align:center"></div>
         </div>
       </div>
@@ -256,8 +257,8 @@ const dt=iso=>{try{return new Date(iso).toLocaleString("id-ID",{day:"2-digit",mo
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let TOKEN=store.get("mixyy_token"), S=null, CFG=null, TAB="office", REP="day", pollT=null;
 const dismissedLocal=new Set(), toastShown=new Set(), seenPosted=new Set();
-const ROLE_COLOR={technical:"#4cc2a3",fundamental:"#6aa9ff",execution:"#d8b45c",report:"#c38bff"};
-const ROLE_LABEL={technical:"Teknikal",fundamental:"Fundamental",execution:"Execution",report:"Report"};
+const ROLE_COLOR={technical:"#4cc2a3",fundamental:"#6aa9ff",execution:"#d8b45c",report:"#c38bff",review:"#ff8f6b"};
+const ROLE_LABEL={technical:"Teknikal",fundamental:"Fundamental",execution:"Execution",report:"Report",review:"Review"};
 const REASON={TP3:"TP3 penuh",SL:"Kena SL",BE:"Impas (BE)",TRAIL:"Profit di TP1",MANUAL:"Ditutup manual",EXPIRED:"Kedaluwarsa",RAN_AWAY:"Harga lari",USER:"Dibatalkan",REPLACED:"Diganti"};
 
 async function api(path,opt={}){
@@ -393,23 +394,24 @@ let SCENE3D=null;
 function want3D(){return store.get("mixyy_view")!=="2d"}
 function buildScene(){
   if(SCENE3D){try{SCENE3D.dispose()}catch(e){}SCENE3D=null}
-  const sc=$("#scene");sc.innerHTML="";
+  const sc=$("#scene");sc.innerHTML="";sc.classList.remove("s3d");
   if(want3D()&&window.Office3D&&Office3D.supported()){
-    try{SCENE3D=Office3D.create(sc,{onPick:openAgent});updateViewBtn();paintScene();if(LIVE)paintLive();return}
-    catch(e){console.warn("3D gagal, pakai 2D:",e);SCENE3D=null;sc.innerHTML=""}
+    try{sc.classList.add("s3d");SCENE3D=Office3D.create(sc,{onPick:openAgent});updateViewBtn();paintScene();if(LIVE)paintLive();return}
+    catch(e){console.warn("3D gagal, pakai 2D:",e);SCENE3D=null;sc.classList.remove("s3d");sc.innerHTML=""}
   }
   build2D();updateViewBtn();paintScene();
 }
 function updateViewBtn(){
   const b=$("#viewBtn"),ok=window.Office3D&&Office3D.supported();
   b.textContent=SCENE3D?"Tampilan: 3D":"Tampilan: 2D";b.style.opacity=ok?1:.5;
-  $("#camBtn").classList.toggle("hidden",!SCENE3D);
+  $("#camBtn").classList.toggle("hidden",!SCENE3D);$("#tvBtn").classList.toggle("hidden",!SCENE3D);
 }
 $("#viewBtn").onclick=()=>{
   if(!(window.Office3D&&Office3D.supported())){toast("3D tidak tersedia","Browser/perangkat ini tidak mendukung WebGL.");return}
   store.set("mixyy_view",SCENE3D?"2d":"3d");buildScene();
 };
 $("#camBtn").onclick=()=>{if(SCENE3D)SCENE3D.resetView()};
+$("#tvBtn").onclick=()=>{if(SCENE3D)SCENE3D.focusTV()};
 function paintScene(){
   if(!S)return;
   if(SCENE3D){
@@ -583,6 +585,23 @@ function showModal(html,id="sheetOv"){
 }
 function closeModal(){$("#modalRoot").innerHTML=""}
 
+/* ================= buku pelajaran (Lina) ================= */
+function lessonsHtml(d,withToggle){
+  const s=d.summary;
+  const st=!s.enabled?"Belajar dimatikan.":s.ready?`Aktif dari ${s.n_total} trade selesai (win rate dasar ${s.baseline}%).`:`Mengumpulkan data: ${s.n_total}/${s.min_trades} trade selesai. Belum memengaruhi sinyal.`;
+  const f=(s.features||[]).map(x=>`<div class="kv"><span>${esc(x.label)}</span><span>${x.wins}/${x.n} menang · <b class="${x.adj<0?"neg":"pos"}">${x.adj>0?"+":""}${x.adj}</b></span></div>`).join("");
+  const ls=(d.lessons||[]).slice(0,8).map(l=>`<div class="sig" style="cursor:default;border-left-color:#ff8f6b"><div class="h"><b>#${l.signal_id}</b><span class="badge ${l.status==="done"?"win":"act"}">${l.status==="done"?"Selesai dievaluasi":"Menunggu hasil 90 menit"}</span></div>
+    <div class="small" style="margin-top:6px">${esc(l.diagnosis||"")}</div>
+    ${withToggle?`<button class="sm sec" data-ls="${l.id}" data-on="${l.active?1:0}" style="margin-top:8px">${l.active?"Abaikan pelajaran ini":"Aktifkan lagi"}</button>`:""}</div>`).join("");
+  return `<p class="muted small" style="margin:0 0 8px">${esc(st)} SL dilonggarkan: x${s.sl_mult}${s.stop_hunts?` (${s.stop_hunts} SL tersapu)`:""}.</p>
+    ${f?`<h3>Faktor yang sedang diberi penyesuaian skor</h3>${f}`:`<p class="muted small">Belum ada faktor yang cukup bukti. Itu bagus: tim tidak menghambat setup tanpa alasan kuat.</p>`}
+    <h3 style="margin-top:12px">Catatan terakhir</h3>${ls||'<span class="muted small">Belum ada SL yang dipelajari.</span>'}`;
+}
+function bindLessonToggles(root,reload){
+  root.querySelectorAll("[data-ls]").forEach(b=>b.onclick=async()=>{
+    try{await api("/lessons/"+b.dataset.ls,{method:"PATCH",body:{active:b.dataset.on!=="1"}});reload()}catch(e){toast("Gagal",e.message,"loss")}});
+}
+
 /* ================= agent sheet ================= */
 async function openAgent(role){
   showModal(`<div class="muted">Memuat...</div>`);
@@ -614,6 +633,8 @@ async function openAgent(role){
         ${(d.events||[]).length?`<h3 style="margin-top:12px">Jadwal berita</h3><ul class="pl">${d.events.map(x=>`<li>${esc(x.name)} <span class="muted">· ${esc(x.impact)}${x.time_utc?" · "+dt(x.time_utc):""}</span></li>`).join("")}</ul>`:""}
         ${d.geopolitics?`<h3 style="margin-top:12px">Geopolitik</h3><p class="small">${esc(d.geopolitics)}</p>`:""}
         <p class="muted small">${d.web?"Dengan pencarian web":"Tanpa pencarian web (bisa kurang terkini)"} · ${esc(dt(d.as_of))}${(d.sources||[]).length?" · "+esc(d.sources.join(", ")):""}</p>`:`<p class="muted">Belum ada analisa fundamental. Jalankan tim dulu.</p>`;
+    }else if(role==="review"){
+      const ld=await api("/lessons");body=lessonsHtml(ld,false);
     }else if(role==="execution"){
       body=d.headline?`<div class="kv"><span>Putusan</span><span>${esc(d.verdict)}</span></div><div class="kv"><span>Skor akhir</span><span>${d.confidence}/100</span></div>
         <p style="font-size:14px">${esc(d.headline)}</p><h3>Pertimbangan</h3><ul class="pl">${(d.reasons||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="muted">Belum ada keputusan. Jalankan tim dulu.</p>`;
@@ -702,6 +723,11 @@ function paintSettings(){
     <label class="l">Porsi ditutup di TP1 / TP2 / TP3 (total 100%)</label>
     <div class="row"><input id="sp1" type="number" min="0" max="100" value="${Math.round(sp[0]*100)}"><input id="sp2" type="number" min="0" max="100" value="${Math.round(sp[1]*100)}"><input id="sp3" type="number" min="0" max="100" value="${Math.round(sp[2]*100)}"></div>
     <button id="stSave">Simpan pengaturan</button><div class="err" id="stErr"></div></div>
+  <div class="card"><h2>Belajar dari SL (Lina)</h2>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="stLearn" ${c.learn_enabled?"checked":""}> Lina belajar dari trade yang kena SL</label>
+    <label class="l">Pengurang skor maksimal (poin, 0-15). Makin kecil makin longgar.</label><input id="stCap" type="number" min="0" max="15" value="${c.learn_cap}">
+    <p class="muted small">Pengaruh baru muncul setelah ada cukup trade selesai, dan setup berskor 80+ hanya kena separuh penalti. Kamu bisa mengabaikan pelajaran tertentu.</p>
+    <div id="lsBox" class="muted small">Memuat...</div></div>
   <div class="card"><h2>Karyawan</h2>${S.agents.map(a=>`<div class="kv"><span><span class="rl" style="background:${a.color}">${esc(a.label)}</span>${esc(a.name)}</span><button class="sm sec" data-ag="${a.role}">Ubah</button></div>`).join("")}</div>
   <div class="card"><h2>Status sistem</h2>
     <div class="kv"><span>Sumber data harga</span><span>${esc(CFG?CFG.data_provider:"-")}${CFG&&CFG.data_provider==="yahoo"?" (isi TWELVEDATA_API_KEY agar lebih stabil)":""}</span></div>
@@ -714,10 +740,12 @@ function paintSettings(){
   let st=c.style;$$("#stStyle .chip").forEach(b=>b.onclick=()=>{st=b.dataset.v;$$("#stStyle .chip").forEach(x=>x.classList.toggle("on",x===b))});
   $("#stSave").onclick=async()=>{
     const split=[+$("#sp1").value,+$("#sp2").value,+$("#sp3").value].map(x=>x/100);
-    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,tp_split:split}});
+    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
       $("#stErr").textContent="";toast("Tersimpan","Pengaturan perusahaan diperbarui.","win");poll()}catch(e){$("#stErr").textContent=e.message}
   };
   $$("[data-ag]").forEach(b=>b.onclick=()=>openAgent(b.dataset.ag));
+  const loadLs=async()=>{try{const d=await api("/lessons");$("#lsBox").innerHTML=lessonsHtml(d,true);bindLessonToggles($("#lsBox"),loadLs)}catch(e){$("#lsBox").textContent=e.message}};
+  loadLs();
   $("#rsGo").onclick=async()=>{if(!confirm("Hapus SEMUA sinyal dan riwayat, lalu reset akun virtual?"))return;
     try{await api("/company/reset",{method:"POST",body:{initial_balance:+$("#rsBal").value}});toast("Akun direset","Mulai dari awal.");poll()}catch(e){toast("Gagal",e.message,"loss")}};
   $("#lgOut").onclick=async()=>{try{await api("/logout",{method:"POST"})}catch(e){}logoutLocal()};
