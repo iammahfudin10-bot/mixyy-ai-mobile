@@ -17,7 +17,7 @@ import httpx
 
 TD_KEY = lambda: os.getenv("TWELVEDATA_API_KEY", "").strip()
 TD_SYMBOL = lambda: os.getenv("TWELVEDATA_SYMBOL", "XAU/USD")
-YAHOO_SYMBOL = lambda: os.getenv("YAHOO_SYMBOL", "XAUUSD=X")
+YAHOO_SYMBOL = lambda: os.getenv("YAHOO_SYMBOL", "XAUUSD=X,GC=F")
 
 TF_SECONDS = {"M1": 60, "M5": 300, "M15": 900, "H1": 3600, "H4": 14400}
 TD_INTERVAL = {"M1": "1min", "M5": "5min", "M15": "15min", "H1": "1h", "H4": "4h"}
@@ -89,25 +89,35 @@ async def _twelvedata(tf, count):
 
 
 async def _yahoo(tf, count):
+    """Coba beberapa simbol/host. XAUUSD=X sering 404; GC=F (futures emas) hampir selalu ada,
+    tapi harganya beda beberapa dolar dari spot, jadi hanya cadangan."""
     interval, rng = YAHOO_INTERVAL[tf]
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{YAHOO_SYMBOL()}"
-    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": "Mozilla/5.0"}) as client:
-        r = await client.get(url, params={"interval": interval, "range": rng})
-    try:
-        res = r.json()["chart"]["result"][0]
-        ts = res["timestamp"]
-        q = res["indicators"]["quote"][0]
-    except Exception:
-        raise MarketError(f"Yahoo Finance: data tidak tersedia (HTTP {r.status_code})")
-    out = []
-    for i, t in enumerate(ts):
-        o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
-        if None in (o, h, l, c):
-            continue
-        out.append({"t": int(t), "o": float(o), "h": float(h), "l": float(l), "c": float(c)})
-    if tf == "H4":
-        out = _resample(out, 14400)
-    return out
+    symbols = [x.strip() for x in YAHOO_SYMBOL().split(",") if x.strip()]
+    last = "tidak ada respons"
+    async with httpx.AsyncClient(timeout=20, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}) as client:
+        for sym in symbols:
+            for host in ("query1", "query2"):
+                try:
+                    r = await client.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
+                                         params={"interval": interval, "range": rng})
+                    res = r.json()["chart"]["result"][0]
+                    ts, q = res["timestamp"], res["indicators"]["quote"][0]
+                except Exception:
+                    last = f"{sym} HTTP {getattr(r, 'status_code', '?') if 'r' in dir() else '?'}"
+                    continue
+                out = []
+                for i, t in enumerate(ts):
+                    o, h, l, c = q["open"][i], q["high"][i], q["low"][i], q["close"][i]
+                    if None in (o, h, l, c):
+                        continue
+                    out.append({"t": int(t), "o": float(o), "h": float(h), "l": float(l), "c": float(c)})
+                if len(out) < 20:
+                    last = f"{sym} datanya terlalu sedikit"
+                    continue
+                if tf == "H4":
+                    out = _resample(out, 14400)
+                return out
+    raise MarketError(f"Yahoo Finance tidak memberi data XAUUSD ({last}). Isi TWELVEDATA_API_KEY di Render supaya data stabil.")
 
 
 async def get_candles(tf, count=300, force=False):
