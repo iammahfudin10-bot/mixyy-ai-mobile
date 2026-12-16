@@ -48,3 +48,17 @@ Python 3.11+, PostgreSQL, install requirements, set env vars, then:
 - `GET /api/equity`
 
 All `/api/*` endpoints require `X-App-Password` header. OpenRouter key stays in server environment variables.
+
+
+## Kantor AI (login + perusahaan + karyawan AI)
+Halaman utama `/` sekarang adalah kantor AI. Versi lama (upload screenshot + APP_PASSWORD) ada di `/classic`.
+
+- Daftar/masuk dengan username + password, lalu beri nama perusahaan. Akun perusahaan adalah **akun virtual** (paper): tidak ada order ke broker.
+- 4 karyawan (bisa diganti namanya): **Teknikal** (mesin SMC dari candle XAUUSD: struktur BOS/CHoCH, liquidity + sweep, OB/FVG, premium/discount, multi-timeframe), **Fundamental** (AI + pencarian web: arah USD, berita high-impact, geopolitik; cache 30 menit), **Execution Order** (gabung keduanya, hitung lot, buat rencana Entry/SL/TP1-3), **Report** (harian/mingguan/bulanan).
+- Alur: bubble Teknikal -> bubble Fundamental -> Execution memunculkan popup. Popup hilang kalau entry tidak kena sampai batas waktu (default 90 menit scalping / 6 jam swing), harga lari ke TP1 tanpa entry, atau ada setup yang lebih bagus.
+- Setelah entry: TP1 -> SL ke BE, TP2 -> SL ke TP1 (bisa dimatikan), porsi tutup default 40/30/30. SL/TP/BE dilaporkan lengkap dengan nominalnya.
+- Pelacakan memakai candle M1. Kalau SL dan TP tersentuh di candle yang sama, dianggap SL duluan (konservatif).
+
+Env tambahan: `TWELVEDATA_API_KEY` (disarankan; free 8 kredit/menit, 800/hari), `ALLOW_REGISTRATION`, `FUNDAMENTAL_MODEL`, `FUNDAMENTAL_WEB`, `FUNDAMENTAL_TTL_MIN`, `TRACK_INTERVAL_SEC`.
+
+Catatan: layanan free yang tidur menghentikan pelacak; saat bangun ia mengejar dari candle M1 sejak pengecekan terakhir. Harga provider bisa beda beberapa sen/dolar dari Exness. Aturan SMC mekanis, backtest dulu sebelum percaya.
