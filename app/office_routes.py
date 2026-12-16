@@ -74,7 +74,7 @@ class LoginIn(BaseModel):
 @router.get("/config")
 def config():
     return {"registration_open": auth.registration_open(), "data_provider": market.provider_name(),
-            "ai_configured": bool(os.getenv("OPENROUTER_API_KEY") and os.getenv("OPENROUTER_MODEL"))}
+            "ai_configured": bool(os.getenv("OPENROUTER_API_KEY"))}
 
 
 @router.post("/register")

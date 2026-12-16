@@ -120,11 +120,11 @@ def _norm_fund(d, web):
 
 async def _llm_fundamental(use_web):
     key = os.getenv("OPENROUTER_API_KEY")
-    model = os.getenv("FUNDAMENTAL_MODEL") or os.getenv("OPENROUTER_MODEL")
-    if not key or not model:
-        raise RuntimeError("OPENROUTER_API_KEY / OPENROUTER_MODEL belum dikonfigurasi.")
+    model = os.getenv("FUNDAMENTAL_MODEL") or os.getenv("OPENROUTER_MODEL") or "anthropic/claude-haiku-5.5"
+    if not key:
+        raise RuntimeError("OPENROUTER_API_KEY belum dikonfigurasi.")
     utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")
-    body = {"model": model, "temperature": 0.2, "max_tokens": 1600,
+    body = {"model": model, "temperature": 0.2, "max_tokens": 3000,
             "messages": [{"role": "system", "content": FUND_SYSTEM.format(utc=utc)},
                          {"role": "user", "content": "Give the current fundamental read for XAUUSD now."}]}
     if use_web:

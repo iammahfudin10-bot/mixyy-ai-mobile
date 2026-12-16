@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+DEFAULT_MODEL = "anthropic/claude-haiku-5.5"   # override lewat env OPENROUTER_MODEL
 MIN_RR = float(os.getenv("MIN_RR", "1.5"))   # hanya peringatan, tidak memblokir signal
 PIP = float(os.getenv("PIP_SIZE", "0.1"))    # 1 pip XAUUSD = 0.1 harga
 
@@ -391,7 +392,7 @@ def _enforce(raw, style, tf, info):
 
 async def analyze_images(images, note="", style="swing", tf=""):
     key = os.getenv("OPENROUTER_API_KEY")
-    model = os.getenv("OPENROUTER_MODEL")
+    model = os.getenv("OPENROUTER_MODEL") or DEFAULT_MODEL
     if not key or not model:
         raise RuntimeError("OPENROUTER_API_KEY atau OPENROUTER_MODEL belum dikonfigurasi di server.")
 
@@ -422,7 +423,7 @@ async def analyze_images(images, note="", style="swing", tf=""):
             {"role": "user", "content": parts}
         ],
         "temperature": 0.1,
-        "max_tokens": 2200
+        "max_tokens": 3500
     }
 
     async with httpx.AsyncClient(timeout=90) as client:
