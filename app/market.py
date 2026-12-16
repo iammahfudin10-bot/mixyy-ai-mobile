@@ -190,3 +190,44 @@ def cached_price(max_age=300):
     if hit and time.time() - hit[0] < max_age and hit[1]:
         return {"price": hit[1][-1]["c"], "t": hit[1][-1]["t"] + 60, "source": provider_name()}
     return None
+
+
+# ------------------------------------------------------------------ harga live (untuk ticker UI)
+_live = {"t": 0.0, "data": None}
+_live_lock = asyncio.Lock()
+
+
+def cached_live(max_age=90):
+    d = _live["data"]
+    if d and time.time() - _live["t"] < max_age:
+        return d
+    return cached_price()
+
+
+async def get_live_price(max_age=4):
+    """Harga spot terbaru. Default pakai gold-api.com (gratis, tanpa key, tidak memakai kuota candle).
+    Cadangan: harga dari candle M1. Hasil di-cache beberapa detik dan dibagi ke semua user."""
+    if _live["data"] and time.time() - _live["t"] < max_age:
+        return _live["data"]
+    async with _live_lock:
+        if _live["data"] and time.time() - _live["t"] < max_age:
+            return _live["data"]
+        data = None
+        if os.getenv("LIVE_PRICE_SOURCE", "goldapi") == "goldapi":
+            try:
+                async with httpx.AsyncClient(timeout=6) as client:
+                    r = await client.get("https://api.gold-api.com/price/XAU")
+                j = r.json()
+                p = float(j.get("price", j.get("priceUsd")))
+                if p > 0:
+                    data = {"price": p, "t": int(time.time()), "source": "gold-api.com"}
+            except Exception:
+                data = None
+        if data is None:
+            try:
+                data = await get_price()
+            except Exception:
+                data = _live["data"] if time.time() - _live["t"] < 120 else None
+        if data:
+            _live.update({"t": time.time(), "data": data})
+        return data

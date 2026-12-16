@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from . import agents, auth, market, reports, tracker
 from . import office_db as odb
@@ -35,6 +36,13 @@ def _company_view(c):
             "last_run_at": _iso(c["last_run_at"]), "last_run_summary": c["last_run_summary"]}
 
 
+def _pips(r, price):
+    if not price or r["status"] != "OPEN":
+        return None
+    d = (price - r["entry"]) if r["side"] == "BUY" else (r["entry"] - price)
+    return round(d / 0.1, 1)
+
+
 def _signal_view(r, price=None, with_plan=False):
     entry = r["entry"]
     risk = abs(entry - r["sl_initial"]) or 1e-9
@@ -49,6 +57,7 @@ def _signal_view(r, price=None, with_plan=False):
            "tps": tps, "lot": r["lot"], "risk_money": r["risk_money"], "stage": r["stage"],
            "remaining": round(r["remaining"], 4), "realized_pnl": round(r["realized_pnl"], 2),
            "floating_pnl": round(tracker.floating_pnl(r, price), 2) if price else 0.0,
+           "float_pips": _pips(r, price),
            "created_at": _iso(r["created_at"]), "opened_at": _iso(r["opened_at"]), "closed_at": _iso(r["closed_at"]),
            "expires_at": _iso(r["expires_at"]), "close_reason": r["close_reason"],
            "popup": (not r["popup_dismissed"]) and r["status"] in ("PENDING", "OPEN") and r["stage"] == 0}
@@ -120,7 +129,7 @@ def me(user=Depends(auth.current_user)):
 def state(user=Depends(auth.current_user)):
     c = _company_of(user)
     cid = c["id"]
-    cp = market.cached_price()
+    cp = market.cached_live()
     price = cp["price"] if cp else None
     bal, init = odb.balance(cid)
     active = odb.get_active_signals(cid)
@@ -133,7 +142,7 @@ def state(user=Depends(auth.current_user)):
         age = (now - a["bubble_at"]).total_seconds() if a["bubble_at"] else None
         ags.append({"role": a["role"], "label": ROLE_LABEL[a["role"]], "name": a["name"], "color": a["color"],
                     "status": a["status"], "bubble": a["bubble"], "bubble_age": age})
-    run = agents.RUNNING.get(cid)
+    run = agents.active_run(cid)
     return {
         "server_time": time.time(),
         "company": _company_view(c),
@@ -183,7 +192,7 @@ def agent_update(role: str, data: AgentIn, user=Depends(auth.current_user)):
 async def run(user=Depends(auth.current_user)):
     c = _company_of(user)
     cid = c["id"]
-    if cid in agents.RUNNING:
+    if agents.active_run(cid):
         return {"started": False, "busy": True}
     t = asyncio.create_task(_run_safe(cid))
     _bg_tasks.add(t)
@@ -203,7 +212,7 @@ async def _run_safe(cid):
 @router.get("/signals")
 def signals(limit: int = 40, user=Depends(auth.current_user)):
     c = _company_of(user)
-    cp = market.cached_price()
+    cp = market.cached_live()
     return [_signal_view(r, cp["price"] if cp else None) for r in odb.list_signals(c["id"], max(1, min(limit, 100)))]
 
 
@@ -213,7 +222,7 @@ def signal_detail(sid: int, user=Depends(auth.current_user)):
     r = odb.get_signal(sid, c["id"])
     if not r:
         raise HTTPException(404, "Sinyal tidak ditemukan.")
-    cp = market.cached_price()
+    cp = market.cached_live()
     v = _signal_view(r, cp["price"] if cp else None, with_plan=True)
     v["events"] = [{"ts": _iso(e["ts"]), "kind": e["kind"], "price": e["price"], "pnl": round(e["pnl"], 2),
                     "note": e["note"]} for e in odb.get_events(sid)]
@@ -315,7 +324,34 @@ class ResetIn(BaseModel):
 @router.post("/company/reset")
 def company_reset(data: ResetIn, user=Depends(auth.current_user)):
     c = _company_of(user)
-    if c["id"] in agents.RUNNING:
+    if agents.active_run(c["id"]):
         raise HTTPException(409, "Tim sedang bekerja, tunggu selesai dulu.")
     odb.reset_company(c["id"], data.initial_balance)
     return {"ok": True}
+
+
+# ------------------------------------------------------------------ harga live + posisi (dipolling UI tiap ~3 detik)
+@router.get("/price")
+async def live_price(user=Depends(auth.current_user)):
+    c = await run_in_threadpool(_company_of, user)
+    lp = await market.get_live_price()
+    active = await run_in_threadpool(odb.get_active_signals, c["id"])
+    price = lp["price"] if lp else None
+    pos = []
+    for r in active:
+        item = {"id": r["id"], "side": r["side"], "status": r["status"], "entry": r["entry"], "sl": r["sl"],
+                "tp1": r["tp1"], "stage": r["stage"]}
+        if price:
+            nxt = [r["tp1"], r["tp2"], r["tp3"]][min(r["stage"], 2)]
+            sign = 1 if r["side"] == "BUY" else -1
+            item.update({
+                "pips": _pips(r, price),
+                "floating_pnl": round(tracker.floating_pnl(r, price), 2),
+                "total_pnl": round(r["realized_pnl"] + tracker.floating_pnl(r, price), 2),
+                "to_sl_pips": round(sign * (price - r["sl"]) / 0.1, 1),
+                "to_tp_pips": round(sign * (nxt - price) / 0.1, 1),
+                "next_tp": f"TP{min(r['stage'], 2) + 1}",
+                "to_entry_pips": round(abs(price - r["entry"]) / 0.1, 1),
+            })
+        pos.append(item)
+    return {"price": lp, "positions": pos, "server_time": time.time()}

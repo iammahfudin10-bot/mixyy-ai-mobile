@@ -40,7 +40,7 @@ async def loop():
                     cid = row["id"]
                     last = row["last_run_at"]
                     due = last is None or (now - last).total_seconds() >= row["auto_run_min"] * 60
-                    if not due or cid in agents.RUNNING:
+                    if not due or agents.active_run(cid):
                         continue
                     if any(s["status"] == "OPEN" for s in odb.get_active_signals(cid)):
                         continue

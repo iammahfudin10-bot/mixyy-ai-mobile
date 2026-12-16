@@ -17,8 +17,25 @@ from . import market, smc, tracker
 from . import office_db as odb
 
 RUNNING: dict = {}          # company_id -> {"step":..., "started":...}
+STALE_RUN_SEC = 240
+
+
+def active_run(cid):
+    """Run yang masih jalan. Run yang menggantung > 4 menit dianggap mati supaya tombol tidak terkunci."""
+    r = RUNNING.get(cid)
+    if r and time.time() - r["started"] > STALE_RUN_SEC:
+        RUNNING.pop(cid, None)
+        try:
+            for role in odb.ROLES:
+                odb.set_agent(cid, role, status="idle")
+            odb.add_activity(cid, "execution", "Run sebelumnya menggantung dan dihentikan. Coba jalankan lagi.")
+        except Exception:
+            pass
+        return None
+    return r
 _fund_lock = asyncio.Lock()
 FUND_KEY = "fundamental:xauusd:v1"
+FUND_TIMEOUT = int(os.getenv("FUNDAMENTAL_TIMEOUT_SEC", "50"))
 
 
 def _p(v):
@@ -118,7 +135,7 @@ def _norm_fund(d, web):
             "as_of": datetime.now(timezone.utc).isoformat()}
 
 
-async def _llm_fundamental(use_web):
+async def _llm_fundamental(use_web, use_reasoning=True):
     key = os.getenv("OPENROUTER_API_KEY")
     model = os.getenv("FUNDAMENTAL_MODEL") or os.getenv("OPENROUTER_MODEL") or "anthropic/claude-haiku-5.5"
     if not key:
@@ -128,8 +145,11 @@ async def _llm_fundamental(use_web):
             "messages": [{"role": "system", "content": FUND_SYSTEM.format(utc=utc)},
                          {"role": "user", "content": "Give the current fundamental read for XAUUSD now."}]}
     if use_web:
-        body["plugins"] = [{"id": "web", "max_results": 6}]
-    async with httpx.AsyncClient(timeout=90) as client:
+        body["plugins"] = [{"id": "web", "max_results": int(os.getenv("FUNDAMENTAL_WEB_RESULTS", "4"))}]
+    eff = os.getenv("FUNDAMENTAL_REASONING", "low")
+    if use_reasoning and eff != "off":
+        body["reasoning"] = {"effort": eff}      # model reasoning jadi lebih cepat; diabaikan model yang tidak mendukung
+    async with httpx.AsyncClient(timeout=FUND_TIMEOUT + 5) as client:
         r = await client.post("https://openrouter.ai/api/v1/chat/completions",
                               headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                                        "HTTP-Referer": "https://mixyy-ai.app", "X-Title": "MIXYY AI Office"},
@@ -156,13 +176,22 @@ async def fundamental_agent(force=False):
                 return hit
         try:
             use_web = os.getenv("FUNDAMENTAL_WEB", "1") != "0"
-            try:
-                raw, web = await _llm_fundamental(use_web), use_web
-            except RuntimeError as e:
-                if use_web and "HTTP 4" in str(e):
-                    raw, web = await _llm_fundamental(False), False   # model tidak mendukung plugin web
-                else:
-                    raise
+            attempts = [(use_web, True), (False, True), (False, False)] if use_web else [(False, True), (False, False)]
+            raw, web, last_err = None, False, None
+            for w, rs in attempts:
+                try:
+                    raw = await asyncio.wait_for(_llm_fundamental(w, rs), FUND_TIMEOUT)
+                    web = w
+                    break
+                except asyncio.TimeoutError:
+                    last_err = RuntimeError(f"timeout {FUND_TIMEOUT} detik")
+                    break                      # lambat = jangan diulang, langsung fallback
+                except RuntimeError as e:
+                    last_err = e
+                    if "HTTP 4" not in str(e):
+                        break                  # bukan salah parameter: ulang tidak membantu
+            if raw is None:
+                raise last_err or RuntimeError("tidak ada jawaban")
             res = _norm_fund(raw, web)
             if not web:
                 res["summary"] = "(Tanpa pencarian web, mungkin tidak terkini) " + res["summary"]
@@ -332,7 +361,7 @@ def _trim_tech(t):
 
 
 async def run_pipeline(cid, trigger="manual", pause=1.1):
-    if cid in RUNNING:
+    if active_run(cid):
         return {"status": "busy", "step": RUNNING[cid]["step"]}
     RUNNING[cid] = {"step": "technical", "started": time.time(), "trigger": trigger}
     try:
