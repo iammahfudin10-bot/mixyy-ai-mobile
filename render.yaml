@@ -9,7 +9,9 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODEL
-        value: google/gemini-2.5-flash
+        sync: false
+      - key: FUNDAMENTAL_MODEL
+        sync: false
       - key: APP_PASSWORD
         sync: false
       - key: DATABASE_URL
