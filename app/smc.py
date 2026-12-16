@@ -249,7 +249,7 @@ def _bias_dir(b):
     return {"bullish": "BUY", "bearish": "SELL"}.get(b)
 
 
-def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None):
+def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None, sl_buf_mult=1.0):
     """primary/context: list candle CLOSED. Mengembalikan dict hasil scan."""
     out = {"ok": False, "decision": "SKIP", "timeframe": primary_tf, "context_tf": context_tf,
            "style": style, "notes": [], "reason": ""}
@@ -319,7 +319,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
             conf_txt = confirmation(primary, z, side) if in_zone or dist < 0.3 * a else None
             mid = (z["lo"] + z["hi"]) / 2
             entry = price if (in_zone and conf_txt) else mid
-            buf = max(0.35 * a, 0.4)
+            buf = max(0.35 * a, 0.4) * sl_buf_mult
             sl = z["hi"] + buf if side == "SELL" else z["lo"] - buf
             risk = abs(sl - entry)
             if risk < 0.6 * a:
@@ -370,7 +370,18 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
             elif sess == "Asia/sepi":
                 score -= 4
             score = max(0, min(95, score))
-            cand = {"side": side, "zone": z, "entry": entry, "sl": sl, "tps": tps, "tp_src": tp_src,
+            le2 = st["last_event"]
+            choch_ok = bool(le2 and le2["kind"] == "CHoCH" and _bias_dir("bullish" if le2["dir"] == "bull" else "bearish") == side)
+            feats = {
+                "setup": z["type"], "side": side, "session": sess,
+                "htf": "netral" if not htf else ("searah" if htf == side else "lawan"),
+                "struct": "netral" if not pd else ("searah" if pd == side else ("choch" if choch_ok else "lawan")),
+                "zone": "benar" if ((side == "SELL" and mid_pos == "premium") or (side == "BUY" and mid_pos == "discount")) else "salah",
+                "sweep": "ya" if (sweep and ((sweep["type"] == "high" and side == "SELL") or (sweep["type"] == "low" and side == "BUY"))) else "tidak",
+                "confirm": "ya" if conf_txt else "tidak",
+                "rr": "<2" if rr2 < 2 else ("2-3" if rr2 < 3 else ">3"),
+            }
+            cand = {"features": feats, "side": side, "zone": z, "entry": entry, "sl": sl, "tps": tps, "tp_src": tp_src,
                     "risk": risk, "rr2": rr2, "score": score, "why": why, "conf": conf_txt,
                     "in_zone": in_zone, "dist": dist}
             if best is None or score > best["score"] or (score == best["score"] and dist < best["dist"]):
@@ -412,7 +423,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
         "tps": [{"label": f"TP{i + 1}", "price": round(t, 2), "pips": round(abs(t - entry) / PIP, 1),
                  "rr": round(abs(t - entry) / risk, 2)} for i, t in enumerate(tps)],
         "confidence": int(best["score"]), "order_mode": mode, "entry_status": status,
-        "why": best["why"],
+        "why": best["why"], "features": dict(best["features"], mode=mode),
         "reason": f"{side} dari zona {z['type']} {z['lo']:.2f}-{z['hi']:.2f}; " + "; ".join(best["why"][:4]) + ".",
     })
     return out

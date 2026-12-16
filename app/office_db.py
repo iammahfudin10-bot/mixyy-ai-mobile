@@ -6,22 +6,23 @@ from datetime import datetime, timedelta, timezone
 
 from .db import connect
 
-ROLES = ("technical", "fundamental", "execution", "report")
+ROLES = ("technical", "fundamental", "execution", "report", "review")
 
 DEFAULT_AGENTS = {
     "technical": ("Tara", "#4cc2a3"),
     "fundamental": ("Faris", "#6aa9ff"),
     "execution": ("Eko", "#d8b45c"),
     "report": ("Rina", "#c38bff"),
+    "review": ("Lina", "#ff8f6b"),
 }
 
 COMPANY_FIELDS = {
     "name", "risk_pct", "style", "auto_run_min", "pending_expiry_min", "min_confidence",
-    "news_blackout_min", "be_after_tp1", "trail_after_tp2",
+    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap",
 }
 SIGNAL_FIELDS = {
     "status", "stage", "remaining", "realized_pnl", "sl", "opened_at", "closed_at", "close_reason",
-    "last_checked_ts", "popup_dismissed", "expires_at", "entry",
+    "last_checked_ts", "popup_dismissed", "expires_at", "entry", "mfe",
 }
 
 
@@ -143,6 +144,25 @@ def init_office_db():
             value JSONB NOT NULL,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )""")
+        # ---- migrasi: fitur belajar dari SL ----
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS learn_enabled BOOLEAN NOT NULL DEFAULT TRUE")
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS learn_cap INT NOT NULL DEFAULT 8")
+        conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS features JSONB")
+        conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS mfe DOUBLE PRECISION")
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS lessons (
+            id BIGSERIAL PRIMARY KEY,
+            company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+            signal_id BIGINT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            sl_ts BIGINT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            tags JSONB NOT NULL DEFAULT '[]',
+            diagnosis TEXT,
+            detail JSONB,
+            active BOOLEAN NOT NULL DEFAULT TRUE
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS lessons_company_idx ON lessons(company_id, id DESC)")
         conn.commit()
 
 
@@ -234,7 +254,16 @@ def touch_run(cid, summary):
 
 def get_agents(cid):
     with connect() as conn:
-        return conn.execute("SELECT * FROM agents WHERE company_id=%s ORDER BY role", (cid,)).fetchall()
+        rows = conn.execute("SELECT * FROM agents WHERE company_id=%s ORDER BY role", (cid,)).fetchall()
+        have = {r["role"] for r in rows}
+        if have != set(ROLES):                      # perusahaan lama: tambahkan karyawan baru (mis. Review)
+            for role, (nm, color) in DEFAULT_AGENTS.items():
+                if role not in have:
+                    conn.execute("INSERT INTO agents(company_id,role,name,color) VALUES (%s,%s,%s,%s) "
+                                 "ON CONFLICT DO NOTHING", (cid, role, nm, color))
+            conn.commit()
+            rows = conn.execute("SELECT * FROM agents WHERE company_id=%s ORDER BY role", (cid,)).fetchall()
+        return rows
 
 
 def rename_agent(cid, role, name=None, color=None):
@@ -287,12 +316,13 @@ def insert_signal(d):
     with connect() as conn:
         row = conn.execute("""
             INSERT INTO signals(company_id,side,status,order_mode,setup,confidence,entry,entry_low,entry_high,
-                sl,sl_initial,tp1,tp2,tp3,lot,risk_money,split,expires_at,opened_at,last_checked_ts,plan)
+                sl,sl_initial,tp1,tp2,tp3,lot,risk_money,split,expires_at,opened_at,last_checked_ts,plan,features)
             VALUES (%(company_id)s,%(side)s,%(status)s,%(order_mode)s,%(setup)s,%(confidence)s,%(entry)s,
                 %(entry_low)s,%(entry_high)s,%(sl)s,%(sl)s,%(tp1)s,%(tp2)s,%(tp3)s,%(lot)s,%(risk_money)s,
-                %(split)s::jsonb,%(expires_at)s,%(opened_at)s,%(last_checked_ts)s,%(plan)s::jsonb)
+                %(split)s::jsonb,%(expires_at)s,%(opened_at)s,%(last_checked_ts)s,%(plan)s::jsonb,%(features)s::jsonb)
             RETURNING id""",
-                           {**d, "split": json.dumps(d["split"]), "plan": json.dumps(d.get("plan"), default=str)}
+                           {**d, "split": json.dumps(d["split"]), "plan": json.dumps(d.get("plan"), default=str),
+                            "features": json.dumps(d.get("features"))}
                            ).fetchone()
         conn.commit()
         return row["id"]
@@ -391,6 +421,7 @@ def reset_company(cid, initial_balance):
     with connect() as conn:
         conn.execute("DELETE FROM signals WHERE company_id=%s", (cid,))
         conn.execute("DELETE FROM notifications WHERE company_id=%s", (cid,))
+        conn.execute("DELETE FROM lessons WHERE company_id=%s", (cid,))
         conn.execute("DELETE FROM activity WHERE company_id=%s", (cid,))
         conn.execute("UPDATE companies SET initial_balance=%s, last_run_at=NULL, last_run_summary=NULL WHERE id=%s",
                      (initial_balance, cid))
@@ -461,3 +492,64 @@ def overall_stats(cid):
             FROM signals WHERE company_id=%s""", (cid,)).fetchone()
     t, w, l = int(row["trades"]), int(row["wins"]), int(row["losses"])
     return {"trades": t, "wins": w, "losses": l, "win_rate": round(w / (w + l) * 100, 1) if (w + l) else 0}
+
+
+# ---------------------------------------------------------------- pelajaran (agen Review)
+def insert_lesson(cid, signal_id, sl_ts, tags, diagnosis, detail):
+    with connect() as conn:
+        row = conn.execute("""INSERT INTO lessons(company_id,signal_id,sl_ts,tags,diagnosis,detail)
+                              VALUES (%s,%s,%s,%s::jsonb,%s,%s::jsonb) RETURNING id""",
+                           (cid, signal_id, sl_ts, json.dumps(tags), diagnosis, json.dumps(detail, default=str))).fetchone()
+        conn.commit()
+        return row["id"]
+
+
+def lesson_for_signal(signal_id):
+    with connect() as conn:
+        return conn.execute("SELECT * FROM lessons WHERE signal_id=%s", (signal_id,)).fetchone()
+
+
+def update_lesson(lid, cid, **f):
+    sets, vals = [], []
+    for k in ("status", "tags", "diagnosis", "detail", "active"):
+        if k in f:
+            if k in ("tags", "detail"):
+                sets.append(f"{k}=%s::jsonb"); vals.append(json.dumps(f[k], default=str))
+            else:
+                sets.append(f"{k}=%s"); vals.append(f[k])
+    if not sets:
+        return
+    vals += [lid, cid]
+    with connect() as conn:
+        conn.execute(f"UPDATE lessons SET {', '.join(sets)} WHERE id=%s AND company_id=%s", vals)
+        conn.commit()
+
+
+def get_lessons(cid, limit=30):
+    with connect() as conn:
+        return conn.execute("SELECT * FROM lessons WHERE company_id=%s ORDER BY id DESC LIMIT %s", (cid, limit)).fetchall()
+
+
+def pending_lessons(cid=None):
+    with connect() as conn:
+        if cid is None:
+            return conn.execute("SELECT * FROM lessons WHERE status='pending'").fetchall()
+        return conn.execute("SELECT * FROM lessons WHERE status='pending' AND company_id=%s", (cid,)).fetchall()
+
+
+def companies_with_pending_lessons():
+    with connect() as conn:
+        return [r["company_id"] for r in conn.execute("SELECT DISTINCT company_id FROM lessons WHERE status='pending'").fetchall()]
+
+
+def learning_rows(cid, days):
+    """Trade selesai (ada fitur) untuk statistik belajar. Pelajaran yang dimatikan user tidak ikut dihitung."""
+    with connect() as conn:
+        return conn.execute("""
+            SELECT s.id, s.features, s.realized_pnl, s.closed_at,
+                   EXTRACT(EPOCH FROM (now() - s.closed_at))/86400.0 AS age_days
+            FROM signals s
+            WHERE s.company_id=%s AND s.status='CLOSED' AND s.opened_at IS NOT NULL AND s.features IS NOT NULL
+              AND s.closed_at > now() - (%s || ' days')::interval
+              AND NOT EXISTS (SELECT 1 FROM lessons l WHERE l.signal_id=s.id AND NOT l.active)""",
+                            (cid, str(int(days)))).fetchall()

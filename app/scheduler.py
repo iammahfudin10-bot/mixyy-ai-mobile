@@ -8,7 +8,7 @@ import os
 import time
 from datetime import datetime, timezone
 
-from . import agents, market, tracker
+from . import agents, lessons, market, tracker
 from . import office_db as odb
 
 log = logging.getLogger("mixyy.scheduler")
@@ -34,6 +34,11 @@ async def loop():
                     await tracker.process_company(cid)
                 except Exception:
                     log.exception("tracker gagal cid=%s", cid)
+            for cid in odb.companies_with_pending_lessons():
+                try:
+                    await lessons.finalize_pending(cid)
+                except Exception:
+                    log.exception("review gagal cid=%s", cid)
             if not market.is_weekend_closed():
                 now = datetime.now(timezone.utc)
                 for row in odb.company_ids_auto():

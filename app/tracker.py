@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 
 from . import office_db as odb
-from . import market
+from . import lessons, market
 
 _locks: dict = {}
 
@@ -61,6 +61,7 @@ def advance(sig, candles, contract, be_after_tp1=True, trail_after_tp2=True):
             if not filled:
                 continue
             s["status"], s["opened_ts"], s["filled_now"] = "OPEN", t, True
+            s["mfe"] = entry
             just_filled = True
             events.append({"kind": "ENTRY", "price": entry, "pnl": 0.0, "t": t, "note": "Entry kena."})
 
@@ -78,9 +79,13 @@ def advance(sig, candles, contract, be_after_tp1=True, trail_after_tp2=True):
                 reason, note = "TRAIL", "Sisa posisi tertutup di level TP1 (SL trailing)."
             s["remaining"] = 0.0
             s["status"], s["closed_ts"], s["close_reason"] = "CLOSED", t, reason
-            events.append({"kind": reason, "price": sl, "pnl": pnl, "t": t, "note": note})
+            events.append({"kind": reason, "price": sl, "pnl": pnl, "t": t, "note": note, "rng": h - l,
+                           "stage": s["stage"]})
             break
 
+        # MFE: gerakan terjauh yang menguntungkan (untuk evaluasi SL). Candle SL tidak dihitung.
+        m0 = s.get("mfe") if s.get("mfe") is not None else entry
+        s["mfe"] = max(m0, h) if side == "BUY" else min(m0, l)
         while s["stage"] < 3:
             tp = tps[s["stage"]]
             hit = (l <= tp) if side == "SELL" else (h >= tp)
@@ -120,7 +125,7 @@ def _row_to_state(r):
         "side": r["side"], "status": r["status"], "entry": r["entry"], "sl": r["sl"],
         "tp1": r["tp1"], "tp2": r["tp2"], "tp3": r["tp3"], "split": r["split"], "stage": r["stage"],
         "remaining": r["remaining"], "realized_pnl": r["realized_pnl"], "lot": r["lot"],
-        "last_checked_ts": r["last_checked_ts"],
+        "last_checked_ts": r["last_checked_ts"], "mfe": r["mfe"],
         "expires_ts": r["expires_at"].timestamp() if r["expires_at"] else None,
     }
 
@@ -194,6 +199,8 @@ async def process_company(cid):
             fields = {"status": new["status"], "stage": new["stage"], "remaining": new["remaining"],
                       "realized_pnl": new["realized_pnl"], "sl": new["sl"],
                       "last_checked_ts": int(new["last_checked_ts"])}
+            if new.get("mfe") is not None:
+                fields["mfe"] = new["mfe"]
             if new.get("opened_ts") and not row["opened_at"]:
                 fields["opened_at"] = _ts(new["opened_ts"])
             if new["status"] in ("CLOSED", "EXPIRED", "CANCELLED"):
@@ -204,6 +211,11 @@ async def process_company(cid):
             for ev in events:
                 odb.add_event(row["id"], cid, ev["kind"], ev.get("price"), ev["pnl"], ev["note"])
                 _announce(cid, row, ev, new, bal_running)
+                if ev["kind"] == "SL" and ev.get("stage", 0) == 0 and comp["learn_enabled"]:
+                    try:
+                        lessons.record_loss(cid, odb.get_signal(row["id"]), ev)
+                    except Exception:
+                        pass                                  # belajar tidak boleh mengganggu pelacakan
         return {"checked": len(active), "error": err}
 
 

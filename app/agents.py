@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 
-from . import market, smc, tracker
+from . import lessons, market, smc, tracker
 from . import office_db as odb
 
 RUNNING: dict = {}          # company_id -> {"step":..., "started":...}
@@ -54,7 +54,7 @@ def _clean_json(text):
 
 
 # ============================================================ TEKNIKAL
-async def technical_agent(style):
+async def technical_agent(style, sl_mult=1.0):
     ptf, ctf = ("M15", "H1") if style == "scalping" else ("H1", "H4")
     prim = await market.get_candles(ptf, 300)
     ctx = await market.get_candles(ctf, 200)
@@ -66,7 +66,7 @@ async def technical_agent(style):
     except Exception:
         live = None
     res = smc.scan(market.closed_only(prim, ptf), market.closed_only(ctx, ctf), style, ptf, ctf,
-                   now_ts=time.time(), live_price=live)
+                   now_ts=time.time(), live_price=live, sl_buf_mult=sl_mult)
     res["data_source"] = market.provider_name()
     return res
 
@@ -269,7 +269,7 @@ def size_lot(balance, risk_pct, entry, sl):
     return lot, risk_money, warns
 
 
-def execution_agent(comp, tech, fund, active, balance):
+def execution_agent(comp, tech, fund, active, balance, model=None):
     """Gabungkan teknikal + fundamental jadi keputusan. Deterministik supaya bisa dipertanggungjawabkan."""
     reasons = []
     out = {"verdict": "WAIT", "headline": "", "reasons": reasons, "confidence": 0}
@@ -281,10 +281,12 @@ def execution_agent(comp, tech, fund, active, balance):
     conf = int(tech["confidence"])
     reasons.append(f"Teknikal: {tech['reason']}")
 
+    fund_feat = "none"
     if fund.get("available"):
         gb = fund["gold_bias"]
         want = "bullish" if side == "BUY" else "bearish"
         w = fund["confidence"] / 100
+        fund_feat = "searah" if gb == want else ("netral" if gb == "neutral" else "lawan")
         if gb == want:
             bonus = round(10 * w)
             conf += bonus
@@ -309,6 +311,20 @@ def execution_agent(comp, tech, fund, active, balance):
             return out
     else:
         reasons.append("Fundamental tidak tersedia, keputusan dari teknikal saja (skor tidak dinaikkan).")
+
+    # ---- pelajaran dari SL sebelumnya (Lina) ----
+    feats = dict(tech.get("features") or {})
+    feats["fund"] = fund_feat
+    learn = {"delta": 0, "notes": [], "sl_mult": 1.0}
+    if model is not None and model.enabled:
+        delta, lnotes = model.adjust(feats, conf)
+        learn = {"delta": delta, "notes": lnotes, "sl_mult": round(model.sl_mult, 2)}
+        if delta:
+            conf += delta
+            reasons.append(f"Pelajaran Lina: skor {delta:+d}. " + " | ".join(lnotes[:3]))
+        if model.sl_mult > 1.0:
+            reasons.append(f"SL setup ini dilebarkan x{model.sl_mult:.2f} karena SL sebelumnya sering tersapu lalu harga lanjut ke TP1.")
+    out["learn"] = learn
 
     conf = max(0, min(95, conf))
     out["confidence"] = conf
@@ -343,7 +359,8 @@ def execution_agent(comp, tech, fund, active, balance):
         reasons.append(f"Menggantikan sinyal #{mine['id']} yang belum kena karena ada setup yang lebih bagus.")
 
     lot, risk_money, warns = size_lot(balance, float(comp["risk_pct"]), tech["entry"], tech["sl"])
-    out.update({"verdict": "SIGNAL", "side": side, "replace_id": replace_id, "lot": lot, "risk_money": risk_money,
+    feats["conf"] = lessons.conf_bucket(conf)
+    out.update({"features": feats, "verdict": "SIGNAL", "side": side, "replace_id": replace_id, "lot": lot, "risk_money": risk_money,
                 "warnings": warns + list(tech.get("notes") or []),
                 "headline": f"EKSEKUSI {side}: {tech['order_mode'].lower()} di {_p(tech['entry'])}, SL {_p(tech['sl'])}, "
                             f"TP1 {_p(tech['tp1'])}."})
@@ -383,8 +400,9 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
         # 1) TEKNIKAL
         ptf = "M15/H1" if comp["style"] == "scalping" else "H1/H4"
         await _step(cid, "technical", f"Scan chart XAUUSD {ptf}: struktur, liquidity, OB/FVG...")
+        model = lessons.build_model(comp)
         try:
-            tech = await technical_agent(comp["style"])
+            tech = await technical_agent(comp["style"], model.sl_mult)
         except Exception as e:
             msg = f"Data market bermasalah: {e}"
             await _step(cid, "technical", msg, "idle")
@@ -406,7 +424,7 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
         await _step(cid, "execution", "Menggabungkan teknikal + fundamental...", pause=pause)
         active = odb.get_active_signals(cid)
         balance = odb.balance(cid)[0]
-        dec = execution_agent(comp, tech, fund, active, balance)
+        dec = execution_agent(comp, tech, fund, active, balance, model)
 
         sid = None
         if dec["verdict"] == "SIGNAL":
@@ -425,7 +443,8 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
                     "warnings": dec.get("warnings", []), "tech": _trim_tech(tech),
                     "fund": {k: fund.get(k) for k in ("available", "usd_bias", "gold_bias", "confidence", "summary",
                                                        "drivers", "events", "geopolitics", "web", "sources", "as_of")},
-                    "management": {"be_after_tp1": comp["be_after_tp1"], "trail_after_tp2": comp["trail_after_tp2"]}}
+                    "management": {"be_after_tp1": comp["be_after_tp1"], "trail_after_tp2": comp["trail_after_tp2"]},
+                    "learn": dec.get("learn")}
             sid = odb.insert_signal({
                 "company_id": cid, "side": dec["side"], "status": "OPEN" if market_now else "PENDING",
                 "order_mode": tech["order_mode"], "setup": tech["setup"], "confidence": dec["confidence"],
@@ -434,7 +453,13 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
                 "lot": dec["lot"], "risk_money": dec["risk_money"], "split": comp["tp_split"],
                 "expires_at": None if market_now else datetime.now(timezone.utc) + timedelta(minutes=comp["pending_expiry_min"]),
                 "opened_at": datetime.now(timezone.utc) if market_now else None,
-                "last_checked_ts": minute_floor - 60, "plan": plan})
+                "last_checked_ts": minute_floor - 60, "plan": plan, "features": dec.get("features")})
+            lr = dec.get("learn") or {}
+            if lr.get("delta") or (lr.get("sl_mult") or 1) > 1:
+                txt = "Pelajaran dipakai untuk setup ini: " + (f"skor {lr['delta']:+d}" if lr.get("delta") else "") + \
+                      (f" SL x{lr['sl_mult']}" if (lr.get("sl_mult") or 1) > 1 else "")
+                odb.set_agent(cid, "review", status="idle", bubble=txt.strip())
+                odb.add_activity(cid, "review", txt.strip())
             odb.add_notification(cid, "SIGNAL", f"Sinyal baru: {dec['side']} XAUUSD", dec["headline"], sid)
             if market_now:
                 odb.add_event(sid, cid, "ENTRY", tech["entry"], 0.0, "Entry langsung (harga di zona + konfirmasi).")

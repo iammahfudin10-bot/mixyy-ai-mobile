@@ -7,13 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import agents, auth, market, reports, tracker
+from . import agents, auth, lessons, market, reports, tracker
 from . import office_db as odb
 
 router = APIRouter(prefix="/api/office")
 
 ROLE_LABEL = {"technical": "Teknikal", "fundamental": "Fundamental", "execution": "Execution Order",
-              "report": "Report"}
+              "report": "Report", "review": "Review"}
 _bg_tasks: set = set()
 
 
@@ -33,6 +33,7 @@ def _company_view(c):
             "style": c["style"], "auto_run_min": c["auto_run_min"], "pending_expiry_min": c["pending_expiry_min"],
             "min_confidence": c["min_confidence"], "news_blackout_min": c["news_blackout_min"],
             "be_after_tp1": c["be_after_tp1"], "trail_after_tp2": c["trail_after_tp2"], "tp_split": c["tp_split"],
+            "learn_enabled": c["learn_enabled"], "learn_cap": c["learn_cap"],
             "last_run_at": _iso(c["last_run_at"]), "last_run_summary": c["last_run_summary"]}
 
 
@@ -298,6 +299,8 @@ class SettingsIn(BaseModel):
     news_blackout_min: int | None = Field(default=None, ge=0, le=180)
     be_after_tp1: bool | None = None
     trail_after_tp2: bool | None = None
+    learn_enabled: bool | None = None
+    learn_cap: int | None = Field(default=None, ge=0, le=15)
     tp_split: list[float] | None = None
 
 
@@ -355,3 +358,27 @@ async def live_price(user=Depends(auth.current_user)):
             })
         pos.append(item)
     return {"price": lp, "positions": pos, "server_time": time.time()}
+
+
+# ------------------------------------------------------------------ Review (Lina): buku pelajaran
+@router.get("/lessons")
+def lessons_list(user=Depends(auth.current_user)):
+    c = _company_of(user)
+    model = lessons.build_model(c)
+    rows = odb.get_lessons(c["id"], 30)
+    return {"summary": model.summary(),
+            "lessons": [{"id": l["id"], "signal_id": l["signal_id"], "created_at": _iso(l["created_at"]),
+                         "status": l["status"], "tags": l["tags"], "diagnosis": l["diagnosis"],
+                         "active": l["active"],
+                         "tag_text": [lessons.TAG_TEXT.get(t, t) for t in (l["tags"] or [])]} for l in rows]}
+
+
+class LessonIn(BaseModel):
+    active: bool
+
+
+@router.patch("/lessons/{lid}")
+def lesson_update(lid: int, data: LessonIn, user=Depends(auth.current_user)):
+    c = _company_of(user)
+    odb.update_lesson(lid, c["id"], active=data.active)
+    return {"ok": True}
