@@ -57,7 +57,7 @@ def _clean_json(text):
 ENTRY_DEPTH = {"edge": 0.0, "balanced": 0.3, "deep": 0.5}
 
 
-async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_atr=0):
+async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_atr=0, pd_mode="soft"):
     ptf, ctf = ("M15", "H1") if style == "scalping" else ("H1", "H4")
     prim = await market.get_candles(ptf, 300)
     ctx = await market.get_candles(ctf, 200)
@@ -70,7 +70,7 @@ async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_a
         live = None
     res = smc.scan(market.closed_only(prim, ptf), market.closed_only(ctx, ctf), style, ptf, ctf,
                    now_ts=time.time(), live_price=live, sl_buf_mult=sl_mult,
-                   entry_depth=ENTRY_DEPTH.get(entry_style, 0.3), max_dist_atr=(max_dist_atr or None))
+                   entry_depth=ENTRY_DEPTH.get(entry_style, 0.3), max_dist_atr=(max_dist_atr or None), pd_mode=pd_mode)
     res["data_source"] = market.provider_name()
     return res
 
@@ -384,7 +384,7 @@ def _trim_tech(t):
             "area_low", "area_high", "entry", "sl", "tp1", "tp2", "tp3", "tps", "rr", "confidence", "order_mode",
             "entry_status", "why", "reason", "session", "lq_level", "liq_above", "liq_below", "liquidity_sweep",
             "structure_event", "confirmation", "candle_pattern", "atr", "sl_pips", "tp_sources", "notes",
-            "data_source")
+            "data_source", "features", "levels", "pd_mode")
     return {k: t.get(k) for k in keys if k in t}
 
 
@@ -406,7 +406,7 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
         await _step(cid, "technical", f"Scan chart XAUUSD {ptf}: struktur, liquidity, OB/FVG...")
         model = lessons.build_model(comp)
         try:
-            tech = await technical_agent(comp["style"], model.sl_mult, comp["entry_style"], comp["max_dist_atr"])
+            tech = await technical_agent(comp["style"], model.sl_mult, comp["entry_style"], comp["max_dist_atr"], comp["pd_mode"])
         except Exception as e:
             msg = f"Data market bermasalah: {e}"
             await _step(cid, "technical", msg, "idle")

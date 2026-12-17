@@ -20,7 +20,7 @@ LEARN_DAYS = lambda: int(os.getenv("LEARN_DAYS", "60"))
 MIN_TOTAL = lambda: int(os.getenv("LEARN_MIN_TRADES", "8"))
 FINAL_WAIT_MIN = lambda: int(os.getenv("LEARN_FINAL_WAIT_MIN", "45"))
 HALF_LIFE, PRIOR_K, MIN_N = 30.0, 4.0, 5.0
-KEYS = ("setup", "side", "session", "htf", "struct", "zone", "sweep", "confirm", "rr", "mode", "fund", "conf")
+KEYS = ("setup", "side", "session", "htf", "struct", "zone", "sweep", "confirm", "rr", "mode", "fund", "conf", "ote", "htfzone")
 
 FEAT_TEXT = {
     ("htf", "lawan"): "setup melawan tren timeframe atas", ("htf", "searah"): "setup searah tren timeframe atas",
@@ -30,6 +30,8 @@ FEAT_TEXT = {
     ("confirm", "tidak"): "tanpa konfirmasi candle", ("confirm", "ya"): "ada konfirmasi candle",
     ("fund", "lawan"): "fundamental berlawanan", ("fund", "searah"): "fundamental searah",
     ("session", "Asia/sepi"): "sesi Asia yang sepi",
+    ("htfzone", "salah"): "zona di sisi premium/discount timeframe atas yang kurang tepat", ("htfzone", "benar"): "zona di sisi premium/discount timeframe atas yang tepat",
+    ("ote", "ya"): "entry di area OTE", ("ote", "tidak"): "entry di luar area OTE",
 }
 
 

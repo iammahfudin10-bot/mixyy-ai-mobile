@@ -166,6 +166,37 @@ def find_sweep(c, sw, lookback=6):
     return None
 
 
+def session_levels(c):
+    """PDH/PDL (hari trading sebelumnya, UTC) dan range Asia 00-07 UTC hari ini (setelah sesi Asia selesai)."""
+    if not c:
+        return {}
+    t_last = c[-1]["t"]
+    day = t_last - t_last % 86400
+    out = {}
+    for back in range(1, 5):                       # lewati akhir pekan: cari hari sebelumnya yang punya candle
+        prev = [x for x in c if day - back * 86400 <= x["t"] < day - (back - 1) * 86400]
+        if len(prev) >= 8:
+            out["PDH"], out["PDL"] = max(x["h"] for x in prev), min(x["l"] for x in prev)
+            break
+    asia = [x for x in c if day <= x["t"] < day + 7 * 3600]
+    if len(asia) >= 4 and t_last >= day + 7 * 3600:
+        out["AsiaH"], out["AsiaL"] = max(x["h"] for x in asia), min(x["l"] for x in asia)
+    return out
+
+
+def find_level_sweep(c, levels, lookback=6):
+    """Candle terbaru yang menyapu PDH/PDL/Asia lalu ditolak (wick melewati level, close kembali)."""
+    n = len(c)
+    for k in range(n - 1, max(n - 1 - lookback, 1), -1):
+        x, pv = c[k], c[k - 1]
+        for name, lv in levels.items():
+            if name in ("PDH", "AsiaH") and x["h"] > lv and x["c"] < lv and pv["h"] <= lv:
+                return {"type": "high", "level": lv, "idx": k, "name": name}
+            if name in ("PDL", "AsiaL") and x["l"] < lv and x["c"] > lv and pv["l"] >= lv:
+                return {"type": "low", "level": lv, "idx": k, "name": name}
+    return None
+
+
 def confirmation(c, zone, side):
     if len(c) < 2:
         return None
@@ -217,7 +248,7 @@ def _targets(side, entry, risk, pools, swings_lvl, a):
     """TP1-3: liquidity berikutnya di arah trade, minimal 1R / 1.8R / 2.8R; fallback kelipatan R."""
     cands = []
     for p in pools:
-        cands.append((p["level"], "liquidity" + (" (equal)" if p["equal"] else "")))
+        cands.append((p["level"], p.get("name") or ("liquidity" + (" (equal)" if p["equal"] else ""))))
     for v in swings_lvl:
         cands.append((v, "swing"))
     cands = [(v, s) for v, s in cands if (v < entry if side == "SELL" else v > entry)]
@@ -250,7 +281,7 @@ def _bias_dir(b):
 
 
 def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None, sl_buf_mult=1.0,
-         entry_depth=0.3, max_dist_atr=None):
+         entry_depth=0.3, max_dist_atr=None, pd_mode="soft"):
     """primary/context: list candle CLOSED. Mengembalikan dict hasil scan."""
     out = {"ok": False, "decision": "SKIP", "timeframe": primary_tf, "context_tf": context_tf,
            "style": style, "notes": [], "reason": ""}
@@ -270,6 +301,13 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
     sw = {"highs": st["highs"], "lows": st["lows"]}
     pools_hi, pools_lo = liquidity(primary, sw, a)
     sweep = find_sweep(primary, sw)
+    levels = session_levels(primary)
+    if not sweep and levels:
+        sweep = find_level_sweep(primary, levels)
+    # dealing range timeframe atas (untuk premium/discount HTF)
+    chs, cls_ = [v for _, v in cx["highs"][-2:]], [v for _, v in cx["lows"][-2:]]
+    crh = max(chs + [price]) if chs else None
+    crl = min(cls_ + [price]) if cls_ else None
 
     # dealing range dari 2 swing terakhir (diperluas kalau harga di luar)
     hs, ls = [v for _, v in st["highs"][-2:]], [v for _, v in st["lows"][-2:]]
@@ -279,6 +317,12 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
     band = (rh - rl) * 0.05
     zone_pos = "premium" if price > lq + band else "discount" if price < lq - band else "equilibrium"
 
+    for nm in ("PDH", "AsiaH"):
+        if nm in levels and levels[nm] > price:
+            pools_hi.append({"level": levels[nm], "equal": False, "name": nm})
+    for nm in ("PDL", "AsiaL"):
+        if nm in levels and levels[nm] < price:
+            pools_lo.append({"level": levels[nm], "equal": False, "name": nm})
     above = sorted([p["level"] for p in pools_hi if p["level"] > price])
     below = sorted([p["level"] for p in pools_lo if p["level"] < price], reverse=True)
     out.update({
@@ -290,6 +334,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
         "liquidity_sweep": bool(sweep), "sweep": sweep,
         "structure_event": ({"kind": st["last_event"]["kind"], "dir": st["last_event"]["dir"],
                              "level": round(st["last_event"]["level"], 2)} if st["last_event"] else None),
+        "levels": {k: round(v, 2) for k, v in levels.items()}, "pd_mode": pd_mode,
         "resistances": [round(x, 2) for x in above[:4]],
         "supports": [round(x, 2) for x in below[:4]],
     })
@@ -330,6 +375,19 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                     skipped.append("Harga sudah di dalam zona tapi belum ada konfirmasi candle: tunggu, jangan dikejar.")
                     continue
                 entry = prox_entry
+            zone_ok = (side == "SELL" and mid > lq) or (side == "BUY" and mid < lq)
+            hz = "netral"
+            if crh is not None and crl is not None and crh > crl:
+                clq = (crh + crl) / 2
+                bnd = (crh - crl) * 0.05
+                pos_h = "premium" if mid > clq + bnd else ("discount" if mid < clq - bnd else "eq")
+                hz = "netral" if pos_h == "eq" else ("benar" if ((side == "SELL" and pos_h == "premium") or (side == "BUY" and pos_h == "discount")) else "salah")
+            if pd_mode == "strict" and (not zone_ok or hz == "salah"):
+                skipped.append("Mode ketat: zona berada di sisi premium/discount yang salah, setup dilewati.")
+                continue
+            span_r = rh - rl
+            ratio = ((entry - rl) / span_r if side == "SELL" else (rh - entry) / span_r) if span_r > 0 else 0
+            ote = 0.62 <= ratio <= 0.79
             # momentum: kalau harga sedang lari menjauh dari zona, limit hampir pasti tidak kena
             if not in_zone and len(primary) >= 3:
                 mv = (primary[-3]["o"] - primary[-1]["c"]) if side == "SELL" else (primary[-1]["c"] - primary[-3]["o"])
@@ -382,6 +440,12 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                 score += 8; why.append(conf_txt)
             if rr2 >= 2:
                 score += 4
+            if hz == "benar":
+                score += 6; why.append("zona di premium/discount timeframe atas")
+            elif hz == "salah":
+                score -= 6; why.append("zona di sisi salah premium/discount timeframe atas")
+            if ote:
+                score += 5; why.append("entry di area OTE (retracement 62-79%)")
             if kill:
                 score += 3
             elif sess == "Asia/sepi":
@@ -397,6 +461,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                 "sweep": "ya" if (sweep and ((sweep["type"] == "high" and side == "SELL") or (sweep["type"] == "low" and side == "BUY"))) else "tidak",
                 "confirm": "ya" if conf_txt else "tidak",
                 "rr": "<2" if rr2 < 2 else ("2-3" if rr2 < 3 else ">3"),
+                "ote": "ya" if ote else "tidak", "htfzone": hz,
             }
             cand = {"features": feats, "side": side, "zone": z, "entry": entry, "sl": sl, "tps": tps, "tp_src": tp_src,
                     "risk": risk, "rr2": rr2, "score": score, "why": why, "conf": conf_txt,

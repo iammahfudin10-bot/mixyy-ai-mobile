@@ -34,7 +34,7 @@ def _company_view(c):
             "min_confidence": c["min_confidence"], "news_blackout_min": c["news_blackout_min"],
             "be_after_tp1": c["be_after_tp1"], "trail_after_tp2": c["trail_after_tp2"], "tp_split": c["tp_split"],
             "learn_enabled": c["learn_enabled"], "learn_cap": c["learn_cap"],
-            "entry_style": c["entry_style"], "max_dist_atr": c["max_dist_atr"],
+            "entry_style": c["entry_style"], "max_dist_atr": c["max_dist_atr"], "pd_mode": c["pd_mode"],
             "last_run_at": _iso(c["last_run_at"]), "last_run_summary": c["last_run_summary"]}
 
 
@@ -304,6 +304,7 @@ class SettingsIn(BaseModel):
     learn_cap: int | None = Field(default=None, ge=0, le=15)
     entry_style: str | None = Field(default=None, pattern="^(edge|balanced|deep)$")
     max_dist_atr: float | None = Field(default=None, ge=0, le=8, allow_inf_nan=False)
+    pd_mode: str | None = Field(default=None, pattern="^(soft|strict)$")
     tp_split: list[float] | None = None
 
 

@@ -18,7 +18,7 @@ DEFAULT_AGENTS = {
 
 COMPANY_FIELDS = {
     "name", "risk_pct", "style", "auto_run_min", "pending_expiry_min", "min_confidence",
-    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap", "entry_style", "max_dist_atr",
+    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap", "entry_style", "max_dist_atr", "pd_mode",
 }
 SIGNAL_FIELDS = {
     "status", "stage", "remaining", "realized_pnl", "sl", "opened_at", "closed_at", "close_reason",
@@ -149,6 +149,7 @@ def init_office_db():
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS learn_cap INT NOT NULL DEFAULT 8")
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS entry_style TEXT NOT NULL DEFAULT 'balanced'")
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS max_dist_atr DOUBLE PRECISION NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS pd_mode TEXT NOT NULL DEFAULT 'soft'")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS features JSONB")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS mfe DOUBLE PRECISION")
         conn.execute("""
