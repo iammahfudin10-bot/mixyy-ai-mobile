@@ -249,7 +249,8 @@ def _bias_dir(b):
     return {"bullish": "BUY", "bearish": "SELL"}.get(b)
 
 
-def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None, sl_buf_mult=1.0):
+def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None, sl_buf_mult=1.0,
+         entry_depth=0.3, max_dist_atr=None):
     """primary/context: list candle CLOSED. Mengembalikan dict hasil scan."""
     out = {"ok": False, "decision": "SKIP", "timeframe": primary_tf, "context_tf": context_tf,
            "style": style, "notes": [], "reason": ""}
@@ -296,10 +297,11 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
     zones = _merge_confluence(find_obs(primary, a), find_fvgs(primary, a))
     sess, kill = session_of(now_ts)
     out["session"] = sess
-    max_dist = (3.0 if style == "scalping" else 6.0) * a
+    max_dist = (max_dist_atr or (1.5 if style == "scalping" else 3.0)) * a
     max_risk = (3.0 if style == "scalping" else 5.0) * a
 
     best = None
+    skipped = []
     for side in ("SELL", "BUY"):
         want = "bear" if side == "SELL" else "bull"
         for z in zones:
@@ -318,7 +320,22 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
             in_zone = z["lo"] <= price <= z["hi"]
             conf_txt = confirmation(primary, z, side) if in_zone or dist < 0.3 * a else None
             mid = (z["lo"] + z["hi"]) / 2
-            entry = price if (in_zone and conf_txt) else mid
+            span = z["hi"] - z["lo"]
+            # entry di kedalaman tertentu dari tepi zona yang pertama disentuh harga (0 = tepi, 0.5 = tengah)
+            prox_entry = z["lo"] + entry_depth * span if side == "SELL" else z["hi"] - entry_depth * span
+            if in_zone and conf_txt:
+                entry = price
+            else:
+                if in_zone and ((side == "SELL" and price > prox_entry) or (side == "BUY" and price < prox_entry)):
+                    skipped.append("Harga sudah di dalam zona tapi belum ada konfirmasi candle: tunggu, jangan dikejar.")
+                    continue
+                entry = prox_entry
+            # momentum: kalau harga sedang lari menjauh dari zona, limit hampir pasti tidak kena
+            if not in_zone and len(primary) >= 3:
+                mv = (primary[-3]["o"] - primary[-1]["c"]) if side == "SELL" else (primary[-1]["c"] - primary[-3]["o"])
+                if mv >= 1.2 * a:
+                    skipped.append("Harga sedang lari menjauh dari zona (momentum kuat), setup ditunda.")
+                    continue
             buf = max(0.35 * a, 0.4) * sl_buf_mult
             sl = z["hi"] + buf if side == "SELL" else z["lo"] - buf
             risk = abs(sl - entry)
@@ -388,7 +405,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                 best = cand
 
     if best is None or best["score"] < 40:
-        out["reason"] = ("Belum ada zona OB/FVG yang jernih dan dekat harga. Tunggu." if best is None
+        out["reason"] = ((skipped[0] if skipped else "Belum ada zona OB/FVG yang jernih dan dekat harga. Tunggu.") if best is None
                          else f"Setup terbaik skornya {best['score']} (di bawah 40). Tunggu yang lebih bersih.")
         if best:
             out["notes"] = best["why"]

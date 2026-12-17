@@ -18,7 +18,7 @@ DEFAULT_AGENTS = {
 
 COMPANY_FIELDS = {
     "name", "risk_pct", "style", "auto_run_min", "pending_expiry_min", "min_confidence",
-    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap",
+    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap", "entry_style", "max_dist_atr",
 }
 SIGNAL_FIELDS = {
     "status", "stage", "remaining", "realized_pnl", "sl", "opened_at", "closed_at", "close_reason",
@@ -147,6 +147,8 @@ def init_office_db():
         # ---- migrasi: fitur belajar dari SL ----
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS learn_enabled BOOLEAN NOT NULL DEFAULT TRUE")
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS learn_cap INT NOT NULL DEFAULT 8")
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS entry_style TEXT NOT NULL DEFAULT 'balanced'")
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS max_dist_atr DOUBLE PRECISION NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS features JSONB")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS mfe DOUBLE PRECISION")
         conn.execute("""
@@ -450,7 +452,8 @@ def count_between(cid, start, end):
     with connect() as conn:
         return conn.execute("""
             SELECT COUNT(*) total,
-                   COUNT(*) FILTER (WHERE status IN ('EXPIRED','CANCELLED','REPLACED') AND opened_at IS NULL) unfilled
+                   COUNT(*) FILTER (WHERE status IN ('EXPIRED','CANCELLED','REPLACED') AND opened_at IS NULL) unfilled,
+                   COUNT(*) FILTER (WHERE close_reason='RAN_AWAY') ran_away
             FROM signals WHERE company_id=%s AND created_at >= %s AND created_at < %s""",
                             (cid, start, end)).fetchone()
 

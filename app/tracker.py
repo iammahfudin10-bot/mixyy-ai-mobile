@@ -15,6 +15,7 @@ from . import office_db as odb
 from . import lessons, market
 
 _locks: dict = {}
+RAN_AWAY_FRAC = lambda: float(os.getenv("RAN_AWAY_FRAC", "0.7"))   # batal kalau harga sudah menempuh 70% jarak ke TP1 tanpa kena entry
 
 
 def contract_size():
@@ -52,11 +53,12 @@ def advance(sig, candles, contract, be_after_tp1=True, trail_after_tp2=True):
                                "note": "Entry tidak kena sampai batas waktu, sinyal dibatalkan."})
                 break
             filled = (h >= entry) if side == "SELL" else (l <= entry)
-            ran_away = (l <= tps[0]) if side == "SELL" else (h >= tps[0])
+            lvl = entry - RAN_AWAY_FRAC() * abs(entry - tps[0]) if side == "SELL" else entry + RAN_AWAY_FRAC() * abs(tps[0] - entry)
+            ran_away = (l <= lvl) if side == "SELL" else (h >= lvl)
             if ran_away and not filled:
                 s["status"], s["closed_ts"], s["close_reason"] = "CANCELLED", t, "RAN_AWAY"
                 events.append({"kind": "CANCELLED", "price": None, "pnl": 0.0, "t": t,
-                               "note": "Harga sudah lari ke TP1 tanpa menyentuh entry. Sinyal batal."})
+                               "note": "Harga sudah lari menuju TP1 tanpa menyentuh entry. Sinyal batal supaya tidak mengejar."})
                 break
             if not filled:
                 continue

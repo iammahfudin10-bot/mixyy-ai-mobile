@@ -88,7 +88,7 @@ def build_report(cid, period):
         "balance_start": round(bal_start, 2), "balance_end": round(bal_start + net, 2),
         "return_pct": round(net / bal_start * 100, 2) if bal_start > 0 else 0,
         "max_drawdown": round(max_dd, 2),
-        "signals_total": int(cnt["total"]), "signals_unfilled": int(cnt["unfilled"]),
+        "signals_total": int(cnt["total"]), "signals_unfilled": int(cnt["unfilled"]), "signals_ran_away": int(cnt["ran_away"]),
         "best": brief(best), "worst": brief(worst),
     }
 

@@ -54,7 +54,10 @@ def _clean_json(text):
 
 
 # ============================================================ TEKNIKAL
-async def technical_agent(style, sl_mult=1.0):
+ENTRY_DEPTH = {"edge": 0.0, "balanced": 0.3, "deep": 0.5}
+
+
+async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_atr=0):
     ptf, ctf = ("M15", "H1") if style == "scalping" else ("H1", "H4")
     prim = await market.get_candles(ptf, 300)
     ctx = await market.get_candles(ctf, 200)
@@ -66,7 +69,8 @@ async def technical_agent(style, sl_mult=1.0):
     except Exception:
         live = None
     res = smc.scan(market.closed_only(prim, ptf), market.closed_only(ctx, ctf), style, ptf, ctf,
-                   now_ts=time.time(), live_price=live, sl_buf_mult=sl_mult)
+                   now_ts=time.time(), live_price=live, sl_buf_mult=sl_mult,
+                   entry_depth=ENTRY_DEPTH.get(entry_style, 0.3), max_dist_atr=(max_dist_atr or None))
     res["data_source"] = market.provider_name()
     return res
 
@@ -402,7 +406,7 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
         await _step(cid, "technical", f"Scan chart XAUUSD {ptf}: struktur, liquidity, OB/FVG...")
         model = lessons.build_model(comp)
         try:
-            tech = await technical_agent(comp["style"], model.sl_mult)
+            tech = await technical_agent(comp["style"], model.sl_mult, comp["entry_style"], comp["max_dist_atr"])
         except Exception as e:
             msg = f"Data market bermasalah: {e}"
             await _step(cid, "technical", msg, "idle")
@@ -414,9 +418,13 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
 
         # 2) FUNDAMENTAL
         RUNNING[cid]["step"] = "fundamental"
-        await _step(cid, "fundamental", "Cek DXY, yield, berita USD, dan geopolitik...")
-        fund = await fundamental_agent()
-        await _step(cid, "fundamental", fundamental_bubble(fund), "idle", pause)
+        if tech.get("decision") in ("BUY", "SELL"):
+            await _step(cid, "fundamental", "Cek DXY, yield, berita USD, dan geopolitik...")
+            fund = await fundamental_agent()
+            await _step(cid, "fundamental", fundamental_bubble(fund), "idle", pause)
+        else:                                       # tidak ada setup -> tidak perlu menghabiskan kredit AI
+            fund = odb.kv_get(FUND_KEY, 6 * 3600) or _fund_default("Dilewati: tidak ada setup teknikal.")
+            await _step(cid, "fundamental", "Belum ada setup, jadi aku tidak perlu cek berita (hemat kredit).", "idle", pause)
         odb.set_agent(cid, "fundamental", detail=fund)
 
         # 3) EXECUTION
