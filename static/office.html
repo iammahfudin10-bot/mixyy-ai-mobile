@@ -618,6 +618,8 @@ async function openAgent(role){
         <div class="kv"><span>Liquidity atas / bawah</span><span>${px(d.liq_above)} / ${px(d.liq_below)}</span></div>
         <div class="kv"><span>Liquidity sweep</span><span>${d.liquidity_sweep?"Ya":"Belum"}</span></div>
         <div class="kv"><span>Sesi</span><span>${esc(d.session)}</span></div>
+        ${d.levels&&Object.keys(d.levels).length?`<div class="kv"><span>Level kunci</span><span>${Object.entries(d.levels).map(([k,v])=>esc(k)+" "+px(v)).join(" · ")}</span></div>`:""}
+        ${d.features?`<div class="kv"><span>OTE / zona TF atas</span><span>${esc(d.features.ote)} / ${esc(d.features.htfzone)}</span></div>`:""}
         ${d.entry?`<div class="kv"><span>Entry / SL</span><span>${px(d.entry)} / ${px(d.sl)}</span></div><div class="kv"><span>TP1 · TP2 · TP3</span><span>${px(d.tp1)} · ${px(d.tp2)} · ${px(d.tp3)}</span></div><div class="kv"><span>Konfirmasi</span><span>${esc(d.candle_pattern||"Belum ada")}</span></div>`:""}
         <div class="kv"><span>Skor</span><span>${d.confidence||0}/100</span></div>
         <div class="bar2"><i style="width:${d.confidence||0}%"></i></div>
@@ -718,6 +720,8 @@ function paintSettings(){
       <div><label class="l">Popup hilang jika belum kena (menit)</label><input id="stExp" type="number" min="5" max="4320" value="${c.pending_expiry_min}"></div></div>
     <label class="l">Posisi entry di dalam zona</label>
     <select id="stEntry"><option value="edge" ${c.entry_style==="edge"?"selected":""}>Tepi zona: paling sering kena, RR lebih kecil</option><option value="balanced" ${c.entry_style==="balanced"?"selected":""}>Seimbang (disarankan)</option><option value="deep" ${c.entry_style==="deep"?"selected":""}>Tengah zona: RR bagus, tapi sering tidak kena</option></select>
+    <label class="l">Filter premium / discount (LQ)</label>
+    <select id="stPd"><option value="soft" ${c.pd_mode!=="strict"?"selected":""}>Lembut: hanya mempengaruhi skor</option><option value="strict" ${c.pd_mode==="strict"?"selected":""}>Ketat: SELL hanya dari premium, BUY hanya dari discount (setup lebih sedikit)</option></select>
     <label class="l">Jarak maksimal zona dari harga (x ATR, 0 = otomatis: scalping 1.5, swing 3)</label><input id="stDist" type="number" step="0.1" min="0" max="8" value="${c.max_dist_atr||0}">
     <label class="l">Hindari entry di sekitar berita high-impact (menit sebelum rilis, 0 = nonaktif)</label><input id="stNews" type="number" min="0" max="180" value="${c.news_blackout_min}">
     <h3 style="margin-top:16px">Manajemen posisi</h3>
@@ -743,7 +747,7 @@ function paintSettings(){
   let st=c.style;$$("#stStyle .chip").forEach(b=>b.onclick=()=>{st=b.dataset.v;$$("#stStyle .chip").forEach(x=>x.classList.toggle("on",x===b))});
   $("#stSave").onclick=async()=>{
     const split=[+$("#sp1").value,+$("#sp2").value,+$("#sp3").value].map(x=>x/100);
-    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,entry_style:$("#stEntry").value,max_dist_atr:+$("#stDist").value||0,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
+    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,entry_style:$("#stEntry").value,pd_mode:$("#stPd").value,max_dist_atr:+$("#stDist").value||0,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
       $("#stErr").textContent="";toast("Tersimpan","Pengaturan perusahaan diperbarui.","win");poll()}catch(e){$("#stErr").textContent=e.message}
   };
   $$("[data-ag]").forEach(b=>b.onclick=()=>openAgent(b.dataset.ag));
