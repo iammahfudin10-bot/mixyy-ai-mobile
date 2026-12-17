@@ -700,7 +700,7 @@ async function loadReport(){
     <div class="g3"><div class="cell">Hasil bersih<b class="${cls(s.net)}">${money(s.net)}</b></div><div class="cell">Win rate<b>${s.trades?s.win_rate+"%":"-"}</b></div><div class="cell">Trade<b>${s.trades}</b></div></div>
     <div class="g3" style="margin-top:6px"><div class="cell">Profit factor<b>${s.profit_factor==null?"-":s.profit_factor}</b></div><div class="cell">Total R<b>${s.net_r}</b></div><div class="cell">Max drawdown<b>$${px(s.max_drawdown)}</b></div></div>
     <div class="card" style="margin-top:12px"><h3>Saldo</h3>${spark(r.curve)}<div class="kv"><span>Awal periode</span><span>$${px(s.balance_start)}</span></div><div class="kv"><span>Sekarang</span><span>$${px(s.balance_end)} (${s.return_pct>=0?"+":""}${s.return_pct}%)</span></div></div>
-    <div class="card"><h3>Hasil trade</h3><div class="kv"><span>Profit / Rugi / Impas</span><span>${s.wins} / ${s.losses} / ${s.breakeven}</span></div><div class="kv"><span>Rata-rata profit / rugi</span><span>${money(s.avg_win)} / ${money(s.avg_loss)}</span></div><div class="kv"><span>Sinyal dibuat / batal sebelum entry</span><span>${s.signals_total} / ${s.signals_unfilled}</span></div></div>
+    <div class="card"><h3>Hasil trade</h3><div class="kv"><span>Profit / Rugi / Impas</span><span>${s.wins} / ${s.losses} / ${s.breakeven}</span></div><div class="kv"><span>Rata-rata profit / rugi</span><span>${money(s.avg_win)} / ${money(s.avg_loss)}</span></div><div class="kv"><span>Sinyal dibuat / batal sebelum entry</span><span>${s.signals_total} / ${s.signals_unfilled}</span></div><div class="kv"><span>Batal karena harga lari duluan</span><span>${s.signals_ran_away||0}</span></div></div>
     <div class="card"><h3>Per tipe setup</h3>${rows(r.by_setup)}<h3 style="margin-top:12px">Per arah</h3>${rows(r.by_side)}</div>
     <div class="card"><h3>Trade selesai</h3>${r.trades.length?r.trades.slice().reverse().map(t=>`<div class="kv"><span><b class="${t.side}">${t.side}</b> #${t.id} · ${esc(t.setup||"")} · ${esc(REASON[t.reason]||t.reason)}</span><span class="${cls(t.pnl)}">${money(t.pnl)}</span></div>`).join(""):`<span class="muted small">Belum ada.</span>`}</div>`;
   }catch(e){body.innerHTML=`<p class="err">${esc(e.message)}</p>`}
@@ -716,6 +716,9 @@ function paintSettings(){
     <div class="row"><div><label class="l">Risiko per trade (%)</label><input id="stRisk" type="number" step="any" min="0.1" max="50" value="${c.risk_pct}"></div><div><label class="l">Skor minimal sinyal</label><input id="stConf" type="number" min="30" max="95" value="${c.min_confidence}"></div></div>
     <div class="row"><div><label class="l">Auto-run tim</label><select id="stAuto">${[[0,"Manual"],[5,"5 menit"],[15,"15 menit"],[30,"30 menit"],[60,"1 jam"],[240,"4 jam"]].map(o=>`<option value="${o[0]}" ${o[0]===c.auto_run_min?"selected":""}>${o[1]}</option>`).join("")}</select></div>
       <div><label class="l">Popup hilang jika belum kena (menit)</label><input id="stExp" type="number" min="5" max="4320" value="${c.pending_expiry_min}"></div></div>
+    <label class="l">Posisi entry di dalam zona</label>
+    <select id="stEntry"><option value="edge" ${c.entry_style==="edge"?"selected":""}>Tepi zona: paling sering kena, RR lebih kecil</option><option value="balanced" ${c.entry_style==="balanced"?"selected":""}>Seimbang (disarankan)</option><option value="deep" ${c.entry_style==="deep"?"selected":""}>Tengah zona: RR bagus, tapi sering tidak kena</option></select>
+    <label class="l">Jarak maksimal zona dari harga (x ATR, 0 = otomatis: scalping 1.5, swing 3)</label><input id="stDist" type="number" step="0.1" min="0" max="8" value="${c.max_dist_atr||0}">
     <label class="l">Hindari entry di sekitar berita high-impact (menit sebelum rilis, 0 = nonaktif)</label><input id="stNews" type="number" min="0" max="180" value="${c.news_blackout_min}">
     <h3 style="margin-top:16px">Manajemen posisi</h3>
     <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="stBe" ${c.be_after_tp1?"checked":""}> Setelah TP1 kena, SL pindah ke break-even</label>
@@ -740,7 +743,7 @@ function paintSettings(){
   let st=c.style;$$("#stStyle .chip").forEach(b=>b.onclick=()=>{st=b.dataset.v;$$("#stStyle .chip").forEach(x=>x.classList.toggle("on",x===b))});
   $("#stSave").onclick=async()=>{
     const split=[+$("#sp1").value,+$("#sp2").value,+$("#sp3").value].map(x=>x/100);
-    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
+    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,entry_style:$("#stEntry").value,max_dist_atr:+$("#stDist").value||0,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
       $("#stErr").textContent="";toast("Tersimpan","Pengaturan perusahaan diperbarui.","win");poll()}catch(e){$("#stErr").textContent=e.message}
   };
   $$("[data-ag]").forEach(b=>b.onclick=()=>openAgent(b.dataset.ag));
