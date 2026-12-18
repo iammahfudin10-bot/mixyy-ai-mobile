@@ -57,7 +57,8 @@ def _clean_json(text):
 ENTRY_DEPTH = {"edge": 0.0, "balanced": 0.3, "deep": 0.5}
 
 
-async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_atr=0, pd_mode="soft"):
+async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_atr=0, pd_mode="soft",
+                           min_fill=0.55, horizon_min=90):
     ptf, ctf = ("M15", "H1") if style == "scalping" else ("H1", "H4")
     prim = await market.get_candles(ptf, 300)
     ctx = await market.get_candles(ctf, 200)
@@ -70,7 +71,8 @@ async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_a
         live = None
     res = smc.scan(market.closed_only(prim, ptf), market.closed_only(ctx, ctf), style, ptf, ctf,
                    now_ts=time.time(), live_price=live, sl_buf_mult=sl_mult,
-                   entry_depth=ENTRY_DEPTH.get(entry_style, 0.3), max_dist_atr=(max_dist_atr or None), pd_mode=pd_mode)
+                   entry_depth=ENTRY_DEPTH.get(entry_style, 0.3), max_dist_atr=(max_dist_atr or None), pd_mode=pd_mode,
+                   min_fill=min_fill, horizon_min=horizon_min)
     res["data_source"] = market.provider_name()
     return res
 
@@ -78,7 +80,7 @@ async def technical_agent(style, sl_mult=1.0, entry_style="balanced", max_dist_a
 def technical_bubble(r):
     if r.get("decision") in ("BUY", "SELL"):
         return (f"{r['decision']} dari zona {r['setup']} {_p(r['area_low'])}-{_p(r['area_high'])} · "
-                f"{r['timeframe']} · skor {r['confidence']}")
+                f"{r['timeframe']} · skor {r['confidence']} · peluang kena {int(round((r.get('p_fill') or 0) * 100))}%")
     return r.get("reason") or "Belum ada setup jernih."
 
 
@@ -364,7 +366,9 @@ def execution_agent(comp, tech, fund, active, balance, model=None):
 
     lot, risk_money, warns = size_lot(balance, float(comp["risk_pct"]), tech["entry"], tech["sl"])
     feats["conf"] = lessons.conf_bucket(conf)
-    out.update({"features": feats, "verdict": "SIGNAL", "side": side, "replace_id": replace_id, "lot": lot, "risk_money": risk_money,
+    pf_ = tech.get("p_fill") or 0.0
+    grade = "A" if (conf >= 75 and pf_ >= 0.70 and (tech.get("rr") or 0) >= 2) else ("B" if (conf >= 65 and pf_ >= 0.55) else "C")
+    out.update({"grade": grade, "p_fill": pf_, "features": feats, "verdict": "SIGNAL", "side": side, "replace_id": replace_id, "lot": lot, "risk_money": risk_money,
                 "warnings": warns + list(tech.get("notes") or []),
                 "headline": f"EKSEKUSI {side}: {tech['order_mode'].lower()} di {_p(tech['entry'])}, SL {_p(tech['sl'])}, "
                             f"TP1 {_p(tech['tp1'])}."})
@@ -384,7 +388,7 @@ def _trim_tech(t):
             "area_low", "area_high", "entry", "sl", "tp1", "tp2", "tp3", "tps", "rr", "confidence", "order_mode",
             "entry_status", "why", "reason", "session", "lq_level", "liq_above", "liq_below", "liquidity_sweep",
             "structure_event", "confirmation", "candle_pattern", "atr", "sl_pips", "tp_sources", "notes",
-            "data_source", "features", "levels", "pd_mode")
+            "data_source", "features", "levels", "pd_mode", "p_fill", "inv_price")
     return {k: t.get(k) for k in keys if k in t}
 
 
@@ -406,7 +410,8 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
         await _step(cid, "technical", f"Scan chart XAUUSD {ptf}: struktur, liquidity, OB/FVG...")
         model = lessons.build_model(comp)
         try:
-            tech = await technical_agent(comp["style"], model.sl_mult, comp["entry_style"], comp["max_dist_atr"], comp["pd_mode"])
+            tech = await technical_agent(comp["style"], model.sl_mult, comp["entry_style"], comp["max_dist_atr"], comp["pd_mode"],
+                                      comp["min_fill_pct"] / 100.0, comp["pending_expiry_min"])
         except Exception as e:
             msg = f"Data market bermasalah: {e}"
             await _step(cid, "technical", msg, "idle")
@@ -452,7 +457,7 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
                     "fund": {k: fund.get(k) for k in ("available", "usd_bias", "gold_bias", "confidence", "summary",
                                                        "drivers", "events", "geopolitics", "web", "sources", "as_of")},
                     "management": {"be_after_tp1": comp["be_after_tp1"], "trail_after_tp2": comp["trail_after_tp2"]},
-                    "learn": dec.get("learn")}
+                    "learn": dec.get("learn"), "p_fill": dec.get("p_fill"), "grade": dec.get("grade")}
             sid = odb.insert_signal({
                 "company_id": cid, "side": dec["side"], "status": "OPEN" if market_now else "PENDING",
                 "order_mode": tech["order_mode"], "setup": tech["setup"], "confidence": dec["confidence"],
@@ -461,7 +466,8 @@ async def run_pipeline(cid, trigger="manual", pause=1.1):
                 "lot": dec["lot"], "risk_money": dec["risk_money"], "split": comp["tp_split"],
                 "expires_at": None if market_now else datetime.now(timezone.utc) + timedelta(minutes=comp["pending_expiry_min"]),
                 "opened_at": datetime.now(timezone.utc) if market_now else None,
-                "last_checked_ts": minute_floor - 60, "plan": plan, "features": dec.get("features")})
+                "last_checked_ts": minute_floor - 60, "plan": plan, "features": dec.get("features"),
+                "inv_price": tech.get("inv_price")})
             lr = dec.get("learn") or {}
             if lr.get("delta") or (lr.get("sl_mult") or 1) > 1:
                 txt = "Pelajaran dipakai untuk setup ini: " + (f"skor {lr['delta']:+d}" if lr.get("delta") else "") + \

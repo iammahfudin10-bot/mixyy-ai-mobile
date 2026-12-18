@@ -53,12 +53,14 @@ def advance(sig, candles, contract, be_after_tp1=True, trail_after_tp2=True):
                                "note": "Entry tidak kena sampai batas waktu, sinyal dibatalkan."})
                 break
             filled = (h >= entry) if side == "SELL" else (l <= entry)
-            lvl = entry - RAN_AWAY_FRAC() * abs(entry - tps[0]) if side == "SELL" else entry + RAN_AWAY_FRAC() * abs(tps[0] - entry)
-            ran_away = (l <= lvl) if side == "SELL" else (h >= lvl)
+            # batal kalau harga LARI MENJAUH dari entry melewati batas yang ditetapkan saat sinyal dibuat (inv_price).
+            # Dulu memakai TP1, yang sering sudah berada di sisi salah dari harga -> sinyal langsung batal. Itu bug.
+            inv = s.get("inv_price")
+            ran_away = False if inv is None else ((l <= inv) if side == "SELL" else (h >= inv))
             if ran_away and not filled:
                 s["status"], s["closed_ts"], s["close_reason"] = "CANCELLED", t, "RAN_AWAY"
                 events.append({"kind": "CANCELLED", "price": None, "pnl": 0.0, "t": t,
-                               "note": "Harga sudah lari menuju TP1 tanpa menyentuh entry. Sinyal batal supaya tidak mengejar."})
+                               "note": "Harga lari menjauh dari entry sebelum sempat kena. Sinyal dibatalkan supaya tidak mengejar."})
                 break
             if not filled:
                 continue
@@ -127,7 +129,7 @@ def _row_to_state(r):
         "side": r["side"], "status": r["status"], "entry": r["entry"], "sl": r["sl"],
         "tp1": r["tp1"], "tp2": r["tp2"], "tp3": r["tp3"], "split": r["split"], "stage": r["stage"],
         "remaining": r["remaining"], "realized_pnl": r["realized_pnl"], "lot": r["lot"],
-        "last_checked_ts": r["last_checked_ts"], "mfe": r["mfe"],
+        "last_checked_ts": r["last_checked_ts"], "mfe": r["mfe"], "inv_price": r["inv_price"],
         "expires_ts": r["expires_at"].timestamp() if r["expires_at"] else None,
     }
 

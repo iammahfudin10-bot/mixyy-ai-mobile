@@ -14,9 +14,13 @@ Yang dihitung:
   - skor confidence 0-100 dari semua faktor di atas
 Ini aturan mekanis, bukan jaminan profit. Backtest sendiri sebelum percaya angkanya.
 """
+import math
 from datetime import datetime, timezone
 
-PIP = 0.1  # 1 pip XAUUSD = 0.1 harga (sama dengan ai.py)
+from .instruments import DEFAULT as DEFAULT_INST
+
+TF_MIN = {"M1": 1, "M5": 5, "M15": 15, "H1": 60, "H4": 240}
+SIGMA_DIV = 1.6   # rentang rata-rata candle ~ 1.6 x simpangan baku pergerakan (random walk)
 
 
 def atr(c, n=14):
@@ -81,7 +85,7 @@ def structure(c, n=3):
 
 def find_fvgs(c, a):
     out = []
-    min_gap = max(0.15 * a, 0.05)
+    min_gap = max(0.15 * a, 1e-9)
     for i in range(2, len(c)):
         c1, c3 = c[i - 2], c[i]
         if c3["l"] - c1["h"] >= min_gap:
@@ -136,7 +140,7 @@ def find_obs(c, a):
 
 def liquidity(c, sw, a):
     """Pool stop-loss: swing high/low yang belum tersapu, equal high/low dapat bonus."""
-    tol = max(0.2 * a, 0.25)
+    tol = max(0.2 * a, 1e-9)
     highs, lows = sw["highs"], sw["lows"]
     pools_hi, pools_lo = [], []
     for j, (i, v) in enumerate(highs):
@@ -217,6 +221,43 @@ def confirmation(c, zone, side):
     return None
 
 
+def _lattice(b, a, steps):
+    n = a + b + 1
+    v = [0.0] * n
+    v[a] = 1.0
+    hit = 0.0
+    for _ in range(steps):
+        nv = [0.0] * n
+        for j in range(1, n - 1):
+            x = v[j]
+            if x:
+                nv[j - 1] += 0.5 * x
+                nv[j + 1] += 0.5 * x
+        hit += nv[n - 1]
+        nv[n - 1] = 0.0
+        nv[0] = 0.0
+        v = nv
+    return hit
+
+
+def fill_prob(d_e, d_i, sigma_T, steps=240):
+    """Peluang harga menyentuh entry (jarak d_e) SEBELUM menyentuh batas batal (jarak d_i di sisi sebaliknya)
+    dalam satu horizon waktu, untuk random walk tanpa arah. sigma_T = simpangan baku pergerakan selama horizon.
+    Lattice deterministik dengan interpolasi antar barrier agar tidak terlalu optimis. Ini perkiraan; kalibrasi
+    dengan hasil nyata ada di laporan (tabel peluang vs kenyataan)."""
+    if d_e <= 0:
+        return 1.0
+    if sigma_T <= 0:
+        return 0.0
+    delta = sigma_T / math.sqrt(steps)
+    br = max(1.0, d_e / delta)                       # lattice +-1 sudah setara pemantauan kontinu (tanpa koreksi)
+    ar = max(1.0, d_i / delta)
+    b0, a0 = int(br), int(round(ar))
+    f = br - b0
+    p0 = _lattice(b0, a0, steps)
+    return p0 if f < 1e-6 else p0 * (1 - f) + _lattice(b0 + 1, a0, steps) * f
+
+
 def session_of(ts=None):
     h = (datetime.fromtimestamp(ts, timezone.utc) if ts else datetime.now(timezone.utc)).hour
     if 7 <= h < 10:
@@ -255,7 +296,7 @@ def _targets(side, entry, risk, pools, swings_lvl, a):
     cands.sort(key=lambda t: abs(t[0] - entry))
     mins = [1.0, 1.8, 2.8]
     fall = [1.0, 2.0, 3.0]
-    gap = max(0.3 * a, 0.3)
+    gap = max(0.3 * a, 1e-9)
     picked, src = [], []
     prev_d = 0.0
     for m, fb in zip(mins, fall):
@@ -281,8 +322,12 @@ def _bias_dir(b):
 
 
 def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", now_ts=None, live_price=None, sl_buf_mult=1.0,
-         entry_depth=0.3, max_dist_atr=None, pd_mode="soft"):
+         entry_depth=0.3, max_dist_atr=None, pd_mode="soft", inst=None,
+         min_fill=0.55, horizon_min=90, inv_atr=1.5):
     """primary/context: list candle CLOSED. Mengembalikan dict hasil scan."""
+    inst = inst or DEFAULT_INST
+    PIP = inst.pip
+    dec = inst.decimals
     out = {"ok": False, "decision": "SKIP", "timeframe": primary_tf, "context_tf": context_tf,
            "style": style, "notes": [], "reason": ""}
     if len(primary) < 60 or len(context) < 40:
@@ -291,7 +336,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
 
     price = float(live_price) if live_price else primary[-1]["c"]
     a = atr(primary)
-    out.update({"price": round(price, 2), "atr": round(a, 2)})
+    out.update({"price": round(price, dec), "atr": round(a, dec)})
     if a <= 0 or a / price < 0.00012:
         out["reason"] = "Pasar terlalu sepi (ATR sangat kecil), tidak ada setup yang layak."
         return out
@@ -327,16 +372,16 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
     below = sorted([p["level"] for p in pools_lo if p["level"] < price], reverse=True)
     out.update({
         "bias": st["bias"], "strength": st["strength"], "htf_bias": cx["bias"], "htf_strength": cx["strength"],
-        "zone": zone_pos, "range_high": round(rh, 2), "range_low": round(rl, 2), "lq_level": round(lq, 2),
-        "lq_distance": round(price - lq, 2),
-        "liq_above": round(above[0], 2) if above else None,
-        "liq_below": round(below[0], 2) if below else None,
+        "zone": zone_pos, "range_high": round(rh, dec), "range_low": round(rl, dec), "lq_level": round(lq, dec),
+        "lq_distance": round(price - lq, dec),
+        "liq_above": round(above[0], dec) if above else None,
+        "liq_below": round(below[0], dec) if below else None,
         "liquidity_sweep": bool(sweep), "sweep": sweep,
         "structure_event": ({"kind": st["last_event"]["kind"], "dir": st["last_event"]["dir"],
-                             "level": round(st["last_event"]["level"], 2)} if st["last_event"] else None),
-        "levels": {k: round(v, 2) for k, v in levels.items()}, "pd_mode": pd_mode,
-        "resistances": [round(x, 2) for x in above[:4]],
-        "supports": [round(x, 2) for x in below[:4]],
+                             "level": round(st["last_event"]["level"], dec)} if st["last_event"] else None),
+        "levels": {k: round(v, dec) for k, v in levels.items()}, "pd_mode": pd_mode,
+        "resistances": [round(x, dec) for x in above[:4]],
+        "supports": [round(x, dec) for x in below[:4]],
     })
 
     zones = _merge_confluence(find_obs(primary, a), find_fvgs(primary, a))
@@ -347,6 +392,10 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
 
     best = None
     skipped = []
+    best_pf_seen = 0.0
+    tf_m = TF_MIN.get(primary_tf, 15)
+    sigma_T = (a / SIGMA_DIV) * math.sqrt(max(0.5, horizon_min / tf_m))
+    inv_dist = inv_atr * a
     for side in ("SELL", "BUY"):
         want = "bear" if side == "SELL" else "bull"
         for z in zones:
@@ -369,12 +418,22 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
             # entry di kedalaman tertentu dari tepi zona yang pertama disentuh harga (0 = tepi, 0.5 = tengah)
             prox_entry = z["lo"] + entry_depth * span if side == "SELL" else z["hi"] - entry_depth * span
             if in_zone and conf_txt:
-                entry = price
+                entry, pf = price, 1.0
             else:
-                if in_zone and ((side == "SELL" and price > prox_entry) or (side == "BUY" and price < prox_entry)):
-                    skipped.append("Harga sudah di dalam zona tapi belum ada konfirmasi candle: tunggu, jangan dikejar.")
+                entry, pf = None, 0.0
+                for dep in [entry_depth] + [d for d in (0.15, 0.0) if d < entry_depth]:   # makin dekat kalau peluang kena kecil
+                    pe = z["lo"] + dep * span if side == "SELL" else z["hi"] - dep * span
+                    if in_zone and ((side == "SELL" and price > pe) or (side == "BUY" and price < pe)):
+                        continue
+                    pf_try = fill_prob(abs(pe - price), inv_dist, sigma_T)
+                    best_pf_seen = max(best_pf_seen, pf_try)
+                    if pf_try >= min_fill:
+                        entry, pf = pe, pf_try
+                        break
+                if entry is None:
+                    skipped.append("Harga sudah di dalam zona tapi belum ada konfirmasi candle: tunggu, jangan dikejar." if in_zone else
+                                   f"Zona terlalu jauh: peluang entry kena hanya {best_pf_seen * 100:.0f}% (minimal {min_fill * 100:.0f}%), setup dilewati supaya tidak sia-sia.")
                     continue
-                entry = prox_entry
             zone_ok = (side == "SELL" and mid > lq) or (side == "BUY" and mid < lq)
             hz = "netral"
             if crh is not None and crl is not None and crh > crl:
@@ -394,7 +453,7 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                 if mv >= 1.2 * a:
                     skipped.append("Harga sedang lari menjauh dari zona (momentum kuat), setup ditunda.")
                     continue
-            buf = max(0.35 * a, 0.4) * sl_buf_mult
+            buf = max(0.35 * a, 1.3 * inst.spread) * sl_buf_mult
             sl = z["hi"] + buf if side == "SELL" else z["lo"] - buf
             risk = abs(sl - entry)
             if risk < 0.6 * a:
@@ -462,10 +521,11 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
                 "confirm": "ya" if conf_txt else "tidak",
                 "rr": "<2" if rr2 < 2 else ("2-3" if rr2 < 3 else ">3"),
                 "ote": "ya" if ote else "tidak", "htfzone": hz,
+                "pfill": ">=70" if pf >= 0.70 else ("55-70" if pf >= 0.55 else "<55"),
             }
             cand = {"features": feats, "side": side, "zone": z, "entry": entry, "sl": sl, "tps": tps, "tp_src": tp_src,
                     "risk": risk, "rr2": rr2, "score": score, "why": why, "conf": conf_txt,
-                    "in_zone": in_zone, "dist": dist}
+                    "in_zone": in_zone, "dist": dist, "pf": pf}
             if best is None or score > best["score"] or (score == best["score"] and dist < best["dist"]):
                 best = cand
 
@@ -497,14 +557,16 @@ def scan(primary, context, style="scalping", primary_tf="M15", context_tf="H1", 
     out.update({
         "ok": True, "decision": side, "setup": z["type"], "confirmation": bool(best["conf"]),
         "candle_pattern": best["conf"],
-        "area_low": round(z["lo"], 2), "area_high": round(z["hi"], 2),
-        "entry": round(entry, 2), "sl": round(sl, 2),
-        "tp1": round(tps[0], 2), "tp2": round(tps[1], 2), "tp3": round(tps[2], 2),
+        "area_low": round(z["lo"], dec), "area_high": round(z["hi"], dec),
+        "entry": round(entry, inst.decimals), "sl": round(sl, inst.decimals),
+        "tp1": round(tps[0], dec), "tp2": round(tps[1], dec), "tp3": round(tps[2], dec),
         "tp_sources": best["tp_src"], "rr": round(best["rr2"], 2),
         "sl_pips": round(risk / PIP, 1),
-        "tps": [{"label": f"TP{i + 1}", "price": round(t, 2), "pips": round(abs(t - entry) / PIP, 1),
+        "tps": [{"label": f"TP{i + 1}", "price": round(t, dec), "pips": round(abs(t - entry) / PIP, 1),
                  "rr": round(abs(t - entry) / risk, 2)} for i, t in enumerate(tps)],
         "confidence": int(best["score"]), "order_mode": mode, "entry_status": status,
+        "p_fill": round(best["pf"], 2),
+        "inv_price": (None if mode == "MARKET" else round(price - inv_dist if side == "SELL" else price + inv_dist, 5)),
         "why": best["why"], "features": dict(best["features"], mode=mode),
         "reason": f"{side} dari zona {z['type']} {z['lo']:.2f}-{z['hi']:.2f}; " + "; ".join(best["why"][:4]) + ".",
     })

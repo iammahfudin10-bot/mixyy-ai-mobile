@@ -18,7 +18,7 @@ DEFAULT_AGENTS = {
 
 COMPANY_FIELDS = {
     "name", "risk_pct", "style", "auto_run_min", "pending_expiry_min", "min_confidence",
-    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap", "entry_style", "max_dist_atr", "pd_mode",
+    "news_blackout_min", "be_after_tp1", "trail_after_tp2", "learn_enabled", "learn_cap", "entry_style", "max_dist_atr", "pd_mode", "min_fill_pct",
 }
 SIGNAL_FIELDS = {
     "status", "stage", "remaining", "realized_pnl", "sl", "opened_at", "closed_at", "close_reason",
@@ -150,6 +150,8 @@ def init_office_db():
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS entry_style TEXT NOT NULL DEFAULT 'balanced'")
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS max_dist_atr DOUBLE PRECISION NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS pd_mode TEXT NOT NULL DEFAULT 'soft'")
+        conn.execute("ALTER TABLE companies ADD COLUMN IF NOT EXISTS min_fill_pct INT NOT NULL DEFAULT 55")
+        conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS inv_price DOUBLE PRECISION")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS features JSONB")
         conn.execute("ALTER TABLE signals ADD COLUMN IF NOT EXISTS mfe DOUBLE PRECISION")
         conn.execute("""
@@ -319,13 +321,13 @@ def insert_signal(d):
     with connect() as conn:
         row = conn.execute("""
             INSERT INTO signals(company_id,side,status,order_mode,setup,confidence,entry,entry_low,entry_high,
-                sl,sl_initial,tp1,tp2,tp3,lot,risk_money,split,expires_at,opened_at,last_checked_ts,plan,features)
+                sl,sl_initial,tp1,tp2,tp3,lot,risk_money,split,expires_at,opened_at,last_checked_ts,plan,features,inv_price)
             VALUES (%(company_id)s,%(side)s,%(status)s,%(order_mode)s,%(setup)s,%(confidence)s,%(entry)s,
                 %(entry_low)s,%(entry_high)s,%(sl)s,%(sl)s,%(tp1)s,%(tp2)s,%(tp3)s,%(lot)s,%(risk_money)s,
-                %(split)s::jsonb,%(expires_at)s,%(opened_at)s,%(last_checked_ts)s,%(plan)s::jsonb,%(features)s::jsonb)
+                %(split)s::jsonb,%(expires_at)s,%(opened_at)s,%(last_checked_ts)s,%(plan)s::jsonb,%(features)s::jsonb,%(inv_price)s)
             RETURNING id""",
                            {**d, "split": json.dumps(d["split"]), "plan": json.dumps(d.get("plan"), default=str),
-                            "features": json.dumps(d.get("features"))}
+                            "features": json.dumps(d.get("features")), "inv_price": d.get("inv_price")}
                            ).fetchone()
         conn.commit()
         return row["id"]
@@ -557,3 +559,15 @@ def learning_rows(cid, days):
               AND s.closed_at > now() - (%s || ' days')::interval
               AND NOT EXISTS (SELECT 1 FROM lessons l WHERE l.signal_id=s.id AND NOT l.active)""",
                             (cid, str(int(days)))).fetchall()
+
+
+def fill_calibration(cid, start, end):
+    """Peluang kena yang diperkirakan vs kenyataan (sinyal yang sudah selesai: kena entry atau tidak)."""
+    with connect() as conn:
+        return conn.execute("""
+            SELECT features->>'pfill' AS bucket, COUNT(*) AS total,
+                   COUNT(*) FILTER (WHERE opened_at IS NOT NULL) AS filled
+            FROM signals
+            WHERE company_id=%s AND created_at >= %s AND created_at < %s
+              AND features IS NOT NULL AND features->>'pfill' IS NOT NULL AND status NOT IN ('PENDING')
+            GROUP BY 1 ORDER BY 1""", (cid, start, end)).fetchall()

@@ -114,5 +114,8 @@ def build_report(cid, period):
     return {"period": period, "label": label, "start": start.isoformat(), "end": end.isoformat(),
             "stats": stats, "curve": curve, "by_setup": group("setup"), "by_side": group("side"),
             "narrative": narrative,
+            "fill_calibration": [{"bucket": r["bucket"], "total": int(r["total"]), "filled": int(r["filled"]),
+                                  "rate": round(int(r["filled"]) / int(r["total"]) * 100) if r["total"] else 0}
+                                 for r in odb.fill_calibration(cid, start, end)],
             "trades": [{"id": r["id"], "side": r["side"], "setup": r["setup"], "pnl": round(r["realized_pnl"], 2),
                         "reason": r["close_reason"], "closed_at": r["closed_at"].isoformat()} for r in rows[-30:]]}

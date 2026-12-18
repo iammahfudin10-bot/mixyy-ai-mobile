@@ -34,7 +34,7 @@ def _company_view(c):
             "min_confidence": c["min_confidence"], "news_blackout_min": c["news_blackout_min"],
             "be_after_tp1": c["be_after_tp1"], "trail_after_tp2": c["trail_after_tp2"], "tp_split": c["tp_split"],
             "learn_enabled": c["learn_enabled"], "learn_cap": c["learn_cap"],
-            "entry_style": c["entry_style"], "max_dist_atr": c["max_dist_atr"], "pd_mode": c["pd_mode"],
+            "entry_style": c["entry_style"], "max_dist_atr": c["max_dist_atr"], "pd_mode": c["pd_mode"], "min_fill_pct": c["min_fill_pct"],
             "last_run_at": _iso(c["last_run_at"]), "last_run_summary": c["last_run_summary"]}
 
 
@@ -60,6 +60,7 @@ def _signal_view(r, price=None, with_plan=False):
            "remaining": round(r["remaining"], 4), "realized_pnl": round(r["realized_pnl"], 2),
            "floating_pnl": round(tracker.floating_pnl(r, price), 2) if price else 0.0,
            "float_pips": _pips(r, price),
+           "p_fill": (r["plan"] or {}).get("p_fill"), "grade": (r["plan"] or {}).get("grade"),
            "created_at": _iso(r["created_at"]), "opened_at": _iso(r["opened_at"]), "closed_at": _iso(r["closed_at"]),
            "expires_at": _iso(r["expires_at"]), "close_reason": r["close_reason"],
            "popup": (not r["popup_dismissed"]) and r["status"] in ("PENDING", "OPEN") and r["stage"] == 0}
@@ -305,6 +306,7 @@ class SettingsIn(BaseModel):
     entry_style: str | None = Field(default=None, pattern="^(edge|balanced|deep)$")
     max_dist_atr: float | None = Field(default=None, ge=0, le=8, allow_inf_nan=False)
     pd_mode: str | None = Field(default=None, pattern="^(soft|strict)$")
+    min_fill_pct: int | None = Field(default=None, ge=30, le=90)
     tp_split: list[float] | None = None
 
 
