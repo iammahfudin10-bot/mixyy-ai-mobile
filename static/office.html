@@ -547,7 +547,7 @@ function planHtml(a,popup){
   const mgt=[mg.be_after_tp1?"setelah TP1 SL digeser ke BE":"",mg.trail_after_tp2?"setelah TP2 SL ke TP1":""].filter(Boolean).join(", ");
   return `<div class="pop">
     <div class="h" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-      <div><div class="side ${a.side}">${a.side}</div><div class="muted small">XAUUSD · ${esc(a.setup||"")} · ${esc(a.order_mode||"")} · skor ${a.confidence||0}</div></div>
+      <div><div class="side ${a.side}">${a.side}</div><div class="muted small">XAUUSD · ${esc(a.setup||"")} · ${esc(a.order_mode||"")} · skor ${a.confidence||0}${a.p_fill!=null?` · peluang kena ${Math.round(a.p_fill*100)}%`:""}${a.grade?` · grade <b style="color:var(--gold)">${esc(a.grade)}</b>`:""}</div></div>
       <div style="text-align:right"><span class="timer" id="${popup?"pTimer":""}">${esc(timerText(a))}</span><div class="muted small" style="margin-top:6px">#${a.id} · ${esc(st)}</div></div>
     </div>
     <div class="g2" style="margin-top:12px">
@@ -658,7 +658,7 @@ function sigCard(a){
   const lab=act?(a.status==="OPEN"?"Posisi aktif":"Menunggu entry"):(REASON[a.close_reason]||a.status);
   const bc=act?"act":a.realized_pnl>0.004?"win":a.realized_pnl<-0.004?"loss":"";
   return `<div class="sig ${a.side}" data-id="${a.id}"><div class="h"><span class="big ${a.side}">${a.side} <span class="muted small">#${a.id}</span></span><span class="badge ${bc}">${esc(lab)}</span></div>
-    <div class="muted small">${esc(a.setup||"")} · ${esc(a.order_mode||"")} · ${dt(a.created_at)} · skor ${a.confidence||0}</div>
+    <div class="muted small">${esc(a.setup||"")} · ${esc(a.order_mode||"")} · ${dt(a.created_at)} · skor ${a.confidence||0}${a.p_fill!=null?` · kena ${Math.round(a.p_fill*100)}%`:""}${a.grade?` · ${esc(a.grade)}`:""}</div>
     <div class="g3"><div class="cell">Entry<b>${px(a.entry)}</b></div><div class="cell">SL<b>${px(a.sl)}</b></div><div class="cell">${act&&a.status==="OPEN"?"P/L (live)":"P/L"}<b class="${cls(pnl)}">${act&&a.status==="PENDING"?"-":money(pnl)}</b></div></div></div>`;
 }
 function paintSignals(){
@@ -703,6 +703,7 @@ async function loadReport(){
     <div class="g3" style="margin-top:6px"><div class="cell">Profit factor<b>${s.profit_factor==null?"-":s.profit_factor}</b></div><div class="cell">Total R<b>${s.net_r}</b></div><div class="cell">Max drawdown<b>$${px(s.max_drawdown)}</b></div></div>
     <div class="card" style="margin-top:12px"><h3>Saldo</h3>${spark(r.curve)}<div class="kv"><span>Awal periode</span><span>$${px(s.balance_start)}</span></div><div class="kv"><span>Sekarang</span><span>$${px(s.balance_end)} (${s.return_pct>=0?"+":""}${s.return_pct}%)</span></div></div>
     <div class="card"><h3>Hasil trade</h3><div class="kv"><span>Profit / Rugi / Impas</span><span>${s.wins} / ${s.losses} / ${s.breakeven}</span></div><div class="kv"><span>Rata-rata profit / rugi</span><span>${money(s.avg_win)} / ${money(s.avg_loss)}</span></div><div class="kv"><span>Sinyal dibuat / batal sebelum entry</span><span>${s.signals_total} / ${s.signals_unfilled}</span></div><div class="kv"><span>Batal karena harga lari duluan</span><span>${s.signals_ran_away||0}</span></div></div>
+    ${(r.fill_calibration||[]).length?`<div class="card"><h3>Peluang kena: perkiraan vs kenyataan</h3>${r.fill_calibration.map(x=>`<div class="kv"><span>Perkiraan ${esc(x.bucket.replace(">=","≥"))}%</span><span>${x.filled} dari ${x.total} kena · <b>${x.rate}%</b></span></div>`).join("")}<p class="muted small" style="margin:8px 0 0">Kalau angka kenyataan jauh di bawah perkiraan, naikkan "minimal peluang kena".</p></div>`:""}
     <div class="card"><h3>Per tipe setup</h3>${rows(r.by_setup)}<h3 style="margin-top:12px">Per arah</h3>${rows(r.by_side)}</div>
     <div class="card"><h3>Trade selesai</h3>${r.trades.length?r.trades.slice().reverse().map(t=>`<div class="kv"><span><b class="${t.side}">${t.side}</b> #${t.id} · ${esc(t.setup||"")} · ${esc(REASON[t.reason]||t.reason)}</span><span class="${cls(t.pnl)}">${money(t.pnl)}</span></div>`).join(""):`<span class="muted small">Belum ada.</span>`}</div>`;
   }catch(e){body.innerHTML=`<p class="err">${esc(e.message)}</p>`}
@@ -718,6 +719,8 @@ function paintSettings(){
     <div class="row"><div><label class="l">Risiko per trade (%)</label><input id="stRisk" type="number" step="any" min="0.1" max="50" value="${c.risk_pct}"></div><div><label class="l">Skor minimal sinyal</label><input id="stConf" type="number" min="30" max="95" value="${c.min_confidence}"></div></div>
     <div class="row"><div><label class="l">Auto-run tim</label><select id="stAuto">${[[0,"Manual"],[5,"5 menit"],[15,"15 menit"],[30,"30 menit"],[60,"1 jam"],[240,"4 jam"]].map(o=>`<option value="${o[0]}" ${o[0]===c.auto_run_min?"selected":""}>${o[1]}</option>`).join("")}</select></div>
       <div><label class="l">Popup hilang jika belum kena (menit)</label><input id="stExp" type="number" min="5" max="4320" value="${c.pending_expiry_min}"></div></div>
+    <label class="l">Minimal peluang entry kena (%): setup yang peluang kenanya lebih kecil tidak dimunculkan</label><input id="stFill" type="number" min="30" max="90" value="${c.min_fill_pct||55}">
+    <p class="muted small" style="margin:6px 0 0">Makin tinggi = setup lebih sedikit tapi jarang sia-sia. Perkiraannya bergantung pada waktu "popup hilang" di bawah: waktu lebih panjang = peluang kena lebih besar.</p>
     <label class="l">Posisi entry di dalam zona</label>
     <select id="stEntry"><option value="edge" ${c.entry_style==="edge"?"selected":""}>Tepi zona: paling sering kena, RR lebih kecil</option><option value="balanced" ${c.entry_style==="balanced"?"selected":""}>Seimbang (disarankan)</option><option value="deep" ${c.entry_style==="deep"?"selected":""}>Tengah zona: RR bagus, tapi sering tidak kena</option></select>
     <label class="l">Filter premium / discount (LQ)</label>
@@ -747,7 +750,7 @@ function paintSettings(){
   let st=c.style;$$("#stStyle .chip").forEach(b=>b.onclick=()=>{st=b.dataset.v;$$("#stStyle .chip").forEach(x=>x.classList.toggle("on",x===b))});
   $("#stSave").onclick=async()=>{
     const split=[+$("#sp1").value,+$("#sp2").value,+$("#sp3").value].map(x=>x/100);
-    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,entry_style:$("#stEntry").value,pd_mode:$("#stPd").value,max_dist_atr:+$("#stDist").value||0,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
+    try{await api("/company",{method:"PATCH",body:{name:$("#stName").value.trim(),style:st,risk_pct:+$("#stRisk").value,min_confidence:+$("#stConf").value,auto_run_min:+$("#stAuto").value,pending_expiry_min:+$("#stExp").value,news_blackout_min:+$("#stNews").value,be_after_tp1:$("#stBe").checked,trail_after_tp2:$("#stTr").checked,entry_style:$("#stEntry").value,pd_mode:$("#stPd").value,min_fill_pct:+$("#stFill").value||55,max_dist_atr:+$("#stDist").value||0,learn_enabled:$("#stLearn").checked,learn_cap:+$("#stCap").value,tp_split:split}});
       $("#stErr").textContent="";toast("Tersimpan","Pengaturan perusahaan diperbarui.","win");poll()}catch(e){$("#stErr").textContent=e.message}
   };
   $$("[data-ag]").forEach(b=>b.onclick=()=>openAgent(b.dataset.ag));
